@@ -1,3 +1,4 @@
+import { portalFetch, getSessionToken } from './sessionTransport.js';
 import { fetchAllPages } from './fetchAllPages.js';
 /**
  * Enterprise Quotation Service
@@ -10,7 +11,6 @@ import { fetchAllPages } from './fetchAllPages.js';
  * - Direct database fallback for resilience (Rule 1: Direct Database First)
  */
 
-import { supabase } from '../lib/supabase.js';
 import { normalizeCompanyProfile } from '../data/defaultPresets.js';
 
 export function normalizeQuotationRow(row) {
@@ -125,44 +125,7 @@ export const quotationService = {
    * Scans primary quotations ledger, active draft, preview quote, and recent quote keys.
    * Returns normalized quotation row or null.
    */
-  getLocalQuotationById(id) {
-    if (typeof window === 'undefined' || !id) return null;
-    try {
-      const cleanId = String(id).trim().toLowerCase();
-      // 1. Primary quotations array ledger
-      const local = localStorage.getItem('sunvine_quotations');
-      if (local) {
-        const parsed = JSON.parse(local);
-        if (Array.isArray(parsed)) {
-          const found = parsed.find(q =>
-            String(q.id || '').trim().toLowerCase() === cleanId ||
-            String(q.quoteId || '').trim().toLowerCase() === cleanId ||
-            String(q.quotationNo || '').trim().toLowerCase() === cleanId ||
-            String(q.shareToken || '').trim().toLowerCase() === cleanId ||
-            String(q.share_token || '').trim().toLowerCase() === cleanId
-          );
-          if (found) return normalizeQuotationRow(found);
-        }
-      }
-      // 2. Draft / preview / single quotation cache keys
-      for (const key of ['sunvine_active_draft_quote', 'sunvine_preview_quotation', 'sunvine_last_quote']) {
-        const item = localStorage.getItem(key);
-        if (item) {
-          const parsed = JSON.parse(item);
-          if (parsed && typeof parsed === 'object' && (
-            String(parsed.id || '').trim().toLowerCase() === cleanId ||
-            String(parsed.quoteId || '').trim().toLowerCase() === cleanId ||
-            String(parsed.quotationNo || '').trim().toLowerCase() === cleanId ||
-            String(parsed.shareToken || '').trim().toLowerCase() === cleanId ||
-            String(parsed.share_token || '').trim().toLowerCase() === cleanId
-          )) {
-            return normalizeQuotationRow(parsed);
-          }
-        }
-      }
-    } catch (_) {}
-    return null;
-  },
+  getLocalQuotationById() { return null; },
 
   /**
    * Fetch single quotation by ID via secure API gateway
@@ -172,7 +135,7 @@ export const quotationService = {
     const cleanId = String(id).trim();
 
     try {
-      const res = await fetch(`/api/quotations?action=get&id=${encodeURIComponent(cleanId)}`, {
+      const res = await portalFetch(`/api/quotations?action=get&id=${encodeURIComponent(cleanId)}`, {
         credentials: 'include'
       });
       if (res.ok) {
@@ -185,17 +148,6 @@ export const quotationService = {
       console.warn('[quotationService] API get notice, falling back to database direct:', err?.message || err);
     }
 
-    try {
-      const { data, error } = await supabase
-        .from('quotations')
-        .select('*')
-        .eq('id', cleanId)
-        .maybeSingle();
-      if (!error && data) {
-        return normalizeQuotationRow(data);
-      }
-    } catch (_) {}
-
     return null;
   },
 
@@ -205,21 +157,10 @@ export const quotationService = {
   async getPublicProposal(shareToken) {
     if (!shareToken) return null;
     try {
-      const res = await fetch(`/api/quotations?action=public&token=${encodeURIComponent(shareToken)}`);
+      const res = await portalFetch(`/api/quotations?action=public&token=${encodeURIComponent(shareToken)}`);
       if (res.ok) {
         const json = await res.json().catch(() => null);
         if (json?.success && json.quotation) return normalizeQuotationRow(json.quotation);
-      }
-    } catch (_) {}
-
-    try {
-      const { data, error } = await supabase
-        .from('quotations')
-        .select('*')
-        .eq('share_token', shareToken)
-        .maybeSingle();
-      if (!error && data) {
-        return normalizeQuotationRow(data);
       }
     } catch (_) {}
 
@@ -234,7 +175,7 @@ export const quotationService = {
   async saveQuotation(quote) {
     if (!quote) return { success: false, error: 'Quotation data required.' };
 
-    const token = typeof window !== 'undefined' ? sessionStorage.getItem('sunvine_session_token') : null;
+    const token = getSessionToken();
     const isEdit = Boolean(quote.isEdit || quote.is_edit);
     const requestId = quote.requestId || quote.request_id || ((typeof crypto !== 'undefined' && crypto.randomUUID)
       ? crypto.randomUUID()
@@ -274,7 +215,7 @@ export const quotationService = {
     };
 
     try {
-      const res = await fetch('/api/quotations', {
+      const res = await portalFetch('/api/quotations', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -304,47 +245,7 @@ export const quotationService = {
       // API server not responding (local dev mode without api server)
     }
 
-    // 2. Local dev fallback (NEVER in production — bypasses server-side money recompute)
-    if (import.meta.env?.PROD) {
-      return { success: false, error: 'Quotation service temporarily unavailable. Please try again.' };
-    }
-    try {
-      const fallbackPayload = {
-        id: quote.id,
-        dealer_id: quote.dealer_id || quote.dealerId || apiPayload.dealer_id || null,
-        dealer_code: quote.dealer_code || quote.dealerCode || apiPayload.dealer_code || null,
-        dealer_name: quote.dealer_name || quote.dealerName || apiPayload.dealer_name || null,
-        customer_name: apiPayload.customer_name,
-        customer_phone: apiPayload.customer_phone,
-        customer_city: apiPayload.customer_city,
-        customer_state: apiPayload.customer_state,
-        system_capacity_kw: apiPayload.system_capacity_kw,
-        panel_type: apiPayload.panel_type,
-        inverter_type: apiPayload.inverter_type,
-        structure_type: apiPayload.structure_type,
-        base_cost: Number(quote.baseCost) || 0,
-        dealer_margin: Number(quote.dealerMargin || quote.dealerTotalMargin) || 0,
-        total_amount: Number(quote.totalAmount || quote.grandTotalCustomer) || 0,
-        subsidy_amount: Number(quote.subsidyAmount) || 0,
-        net_payable: Number(quote.netPayable) || 0,
-        status: quote.status || 'Active / Sent',
-        quote_payload: quote,
-        updated_at: new Date().toISOString()
-      };
-
-      const { data, error } = await supabase
-        .from('quotations')
-        .upsert([fallbackPayload], { onConflict: 'id' })
-        .select();
-
-      if (error) {
-        return { success: false, error: error.message };
-      }
-      return { success: true, data: data?.[0] || quote };
-    } catch (err) {
-      console.error('[quotationService] Save exception:', err);
-      return { success: false, error: err.message || 'Quotation service temporarily unavailable.' };
-    }
+    return { success: false, error: 'Quotation service temporarily unavailable. Please try again.' };
   },
 
   /**
@@ -354,7 +255,7 @@ export const quotationService = {
     if (!id || !newStatus) return { success: false, error: 'ID and status required.' };
 
     try {
-      const res = await fetch('/api/quotations', {
+      const res = await portalFetch('/api/quotations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -369,17 +270,7 @@ export const quotationService = {
       }
     } catch (_) {}
 
-    // Direct database fallback
-    try {
-      const { error: dbErr } = await supabase
-        .from('quotations')
-        .update({ status: newStatus, updated_at: new Date().toISOString() })
-        .eq('id', id);
-      if (!dbErr) return { success: true };
-      return { success: false, error: dbErr.message };
-    } catch (err) {
-      return { success: false, error: err.message || 'Failed to update quotation status.' };
-    }
+    return { success: false, error: 'Failed to update quotation status.' };
   },
 
   /**
@@ -388,12 +279,12 @@ export const quotationService = {
   async deleteQuotation(id) {
     if (!id) return { success: false, error: 'ID is required.' };
     try {
-      const token = typeof window !== 'undefined' ? (sessionStorage.getItem('sunvine_session_token') || localStorage.getItem('sunvine_session_token')) : null;
+      const token = getSessionToken();
       const headers = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       };
-      const res = await fetch('/api/quotations', {
+      const res = await portalFetch('/api/quotations', {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -406,18 +297,9 @@ export const quotationService = {
       }
     } catch (_) {}
 
-    // Direct database fallback
-    try {
-      const { error: dbErr } = await supabase
-        .from('quotations')
-        .delete()
-        .eq('id', id);
-      if (!dbErr) return { success: true };
-      return { success: false, error: dbErr.message };
-    } catch (err) {
-      return { success: false, error: err.message || 'Failed to delete quotation.' };
-    }
+    return { success: false, error: 'Failed to delete quotation.' };
   }
+
 };
 
 export function getLocalQuotationById(id) {

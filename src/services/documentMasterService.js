@@ -1,3 +1,4 @@
+import { portalFetch } from './sessionTransport.js';
 import { supabase } from '../lib/supabase.js';
 import {
   DEFAULT_MASTER_DOCUMENT_REGISTRY,
@@ -6,7 +7,7 @@ import {
 
 async function invalidateCatalogCache(keys) {
   try {
-    await fetch('/api/catalog', {
+    await portalFetch('/api/catalog', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -22,7 +23,7 @@ export const documentMasterService = {
   async fetchDocumentMaster() {
     // 1. Try secure admin API endpoint
     try {
-      const res = await fetch('/api/auth/admin-document-master', {
+      const res = await portalFetch('/api/auth/admin-document-master', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -149,7 +150,7 @@ export const documentMasterService = {
         is_custom: Boolean(doc.isCustom)
       };
 
-      const res = await fetch('/api/auth/admin-document-master', {
+      const res = await portalFetch('/api/auth/admin-document-master', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -179,7 +180,7 @@ export const documentMasterService = {
     if (!docKey) return { success: false, error: 'Document key required' };
 
     try {
-      const res = await fetch('/api/auth/admin-document-master', {
+      const res = await portalFetch('/api/auth/admin-document-master', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -203,7 +204,7 @@ export const documentMasterService = {
    */
   async updateDocumentCategoryRule(docKey, categoryKey, ruleStatus) {
     try {
-      const res = await fetch('/api/auth/admin-document-master', {
+      const res = await portalFetch('/api/auth/admin-document-master', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

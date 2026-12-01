@@ -1,70 +1,18 @@
-/**
- * Lightweight Zero-Dependency SWR / Local Storage Cache Manager
- * Provides sub-millisecond local reads with stale-while-revalidate background refresh.
- */
-
-const CACHE_PREFIX = 'sunvine_cache_';
-const DEFAULT_TTL_MS = 60 * 60 * 1000; // 1 hour default TTL for catalog items
+const entries = new Map();
+const DEFAULT_TTL_MS = 60 * 60 * 1000;
 
 export const cacheManager = {
-  /**
-   * Get cached data synchronously from localStorage
-   */
   get(key, fallback = null) {
-    if (typeof window === 'undefined') return fallback;
-    try {
-      const raw = localStorage.getItem(`${CACHE_PREFIX}${key}`);
-      if (!raw) return fallback;
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && 'data' in parsed) {
-        return parsed.data;
-      }
-      return parsed ?? fallback;
-    } catch {
-      return fallback;
-    }
+    const entry = entries.get(key);
+    if (!entry || Date.now() >= entry.expiresAt) return fallback;
+    return entry.data;
   },
-
-  /**
-   * Save data to localStorage with timestamp
-   */
   set(key, data, ttlMs = DEFAULT_TTL_MS) {
-    if (typeof window === 'undefined') return;
-    try {
-      const payload = {
-        data,
-        timestamp: Date.now(),
-        ttlMs
-      };
-      localStorage.setItem(`${CACHE_PREFIX}${key}`, JSON.stringify(payload));
-    } catch {
-      // Handle storage quota limits gracefully
-    }
+    entries.set(key, { data, expiresAt: Date.now() + ttlMs });
   },
-
-  /**
-   * Check if cache is stale
-   */
   isStale(key) {
-    if (typeof window === 'undefined') return true;
-    try {
-      const raw = localStorage.getItem(`${CACHE_PREFIX}${key}`);
-      if (!raw) return true;
-      const parsed = JSON.parse(raw);
-      if (!parsed?.timestamp || !parsed?.ttlMs) return true;
-      return Date.now() - parsed.timestamp > parsed.ttlMs;
-    } catch {
-      return true;
-    }
+    return !entries.has(key) || Date.now() >= entries.get(key).expiresAt;
   },
-
-  /**
-   * Remove item from cache
-   */
-  remove(key) {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.removeItem(`${CACHE_PREFIX}${key}`);
-    } catch {}
-  }
+  remove(key) { entries.delete(key); },
+  clear() { entries.clear(); }
 };

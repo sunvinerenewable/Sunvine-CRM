@@ -1,9 +1,10 @@
+import { portalFetch } from './sessionTransport.js';
 import { supabase } from '../lib/supabase.js';
 
 export const systemSettingsService = {
   async getSystemSettings() {
     try {
-      const res = await fetch('/api/auth/admin-settings', {
+      const res = await portalFetch('/api/auth/admin-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -61,7 +62,7 @@ export const systemSettingsService = {
     if (!settings) return { success: false, error: 'Settings required' };
 
     try {
-      const res = await fetch('/api/auth/admin-settings', {
+      const res = await portalFetch('/api/auth/admin-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -101,7 +102,7 @@ export const systemSettingsService = {
 
   async savePortalFeatures(governanceSettings) {
     try {
-      const res = await fetch('/api/auth/admin-settings', {
+      const res = await portalFetch('/api/auth/admin-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -141,7 +142,7 @@ export const systemSettingsService = {
 
   async saveDocumentRules(masterDocRegistry, categoryDocRules) {
     try {
-      const res = await fetch('/api/auth/admin-settings', {
+      const res = await portalFetch('/api/auth/admin-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -187,7 +188,7 @@ export const systemSettingsService = {
 
   async saveCustomUnitsAndCategories(units, categories) {
     try {
-      const res = await fetch('/api/auth/admin-settings', {
+      const res = await portalFetch('/api/auth/admin-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

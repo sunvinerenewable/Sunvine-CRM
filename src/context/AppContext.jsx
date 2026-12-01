@@ -1,3 +1,4 @@
+import { getSessionToken, setSessionToken } from '../services/sessionTransport.js';
 import { createReadTracker, reconcileRows, requireSaved } from '../shared/recordSync.js';
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, startTransition } from 'react';
 import {
@@ -235,22 +236,17 @@ const getInitialTabFromUrl = () => {
     return matched === 'profile' ? 'dealer_settings' : matched;
   }
   if (pathname === '/' || pathname === '' || pathname === '/login' || pathname === '/admin/login' || pathname === '/staff/login') {
-    const saved = localStorage.getItem('sunvine_tab');
+    const saved = sessionStorage.getItem('sunvine_tab');
     return saved === 'profile' ? 'dealer_settings' : saved || 'dashboard';
   }
-  return localStorage.getItem('sunvine_tab') || 'dashboard';
+  return sessionStorage.getItem('sunvine_tab') || 'dashboard';
 };
 
 export const AppProvider = ({ children }) => {
   // Authentication & Session State (Tab-isolated via sessionStorage first, fallback to device localStorage)
   const [currentUser, setCurrentUser] = useState(null);
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const sessAuth = sessionStorage.getItem('sunvine_auth');
-      if (sessAuth !== null) return sessAuth === 'true';
-    }
-    return localStorage.getItem('sunvine_auth') === 'true';
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isVerifyingSession, setIsVerifyingSession] = useState(() => Boolean(getSessionToken()));
 
   // Auth screen toggle when not authenticated ('dealer_login', 'admin_login', or 'staff_login')
   const [authView, setAuthViewState] = useState(getInitialAuthViewFromUrl);
@@ -280,7 +276,7 @@ export const AppProvider = ({ children }) => {
       const sessRole = sessionStorage.getItem('sunvine_role');
       if (sessRole) return sessRole;
     }
-    return localStorage.getItem('sunvine_role') || 'dealer';
+    return 'dealer';
   });
   const [activeTab, setActiveTabState] = useState(getInitialTabFromUrl);
 
@@ -289,7 +285,7 @@ export const AppProvider = ({ children }) => {
     startTransition(() => {
       setActiveTabState(effectiveTab);
     });
-    safeSetItem('sunvine_tab', effectiveTab);
+    sessionStorage.setItem('sunvine_tab', effectiveTab);
 
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -539,8 +535,13 @@ export const AppProvider = ({ children }) => {
       'sunvine_category_doc_rules',
       'category_doc_rules',
       // Staff is DB-only: purge any previously cached staff data
-      'sunvine_cache_staff_list'
+      'sunvine_cache_staff_list', 'sunvine_session_token', 'sunvine_auth', 'sunvine_role',
+      'sunvine_tab', 'sunvine_current_dealer', 'sunvine_current_staff', 'sunvine_admin_session',
+      'sunvine_staff_user', 'sunvine_active_draft_quote', 'sunvine_preview_quote_id'
     ];
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('sunvine_cache_')) legacyBusinessKeys.push(key);
+    }
     legacyBusinessKeys.forEach(k => {
       try { localStorage.removeItem(k); } catch (_) {}
     });
@@ -548,7 +549,7 @@ export const AppProvider = ({ children }) => {
 
   // Current Dealer Profile (Gujarat default)
   const [currentDealer, setCurrentDealer] = useState(() => {
-    return safeJsonParse('sunvine_current_dealer', null) || null;
+    return null;
   });
 
   // Master Pricing Presets (Configurable by Admin & synced with database)
@@ -668,7 +669,7 @@ export const AppProvider = ({ children }) => {
       if (typeof window !== 'undefined' && next?.id) {
         try {
           sessionStorage.setItem('sunvine_preview_quote_id', next.id);
-          localStorage.setItem('sunvine_preview_quote_id', next.id);
+
         } catch (_) {}
       }
       return next;
@@ -686,7 +687,7 @@ export const AppProvider = ({ children }) => {
 
   // Current Logged-in Staff Member
   const [currentStaff, setCurrentStaff] = useState(() => {
-    return safeJsonParse('sunvine_current_staff', null) || null;
+    return null;
   });
 
   // Dynamic user-scoped storage key so Admin acknowledging an item never clears the "NEW" badge for Dealers
@@ -702,9 +703,9 @@ export const AppProvider = ({ children }) => {
 
   // Catalog items viewed by dealer (for "NEW" badge management) - Scoped per user/role
   const [seenCatalogItemIds, setSeenCatalogItemIds] = useState(() => {
-    const curRole = localStorage.getItem('sunvine_role') || 'dealer';
-    const curDlr = safeJsonParse('sunvine_current_dealer', null);
-    const curStf = safeJsonParse('sunvine_current_staff', null);
+    const curRole = sessionStorage.getItem('sunvine_role') || 'dealer';
+    const curDlr = null;
+    const curStf = null;
     let key = `sunvine_seen_catalog_${curRole}`;
     if (curRole === 'dealer' && curDlr?.id) key = `sunvine_seen_catalog_dealer_${curDlr.id}`;
     if (curRole === 'staff' && curStf?.id) key = `sunvine_seen_catalog_staff_${curStf.id}`;
@@ -846,6 +847,8 @@ export const AppProvider = ({ children }) => {
 
   // Live Universal Database Hydration (Async startup from Supabase PostgreSQL with SWR Cache)
   const hydrateAllFromSupabase = useCallback(async () => {
+    const sessionToken = getSessionToken();
+    if (!isAuthenticated || !sessionToken) return;
     const fileTicket = fileRead.begin();
     const quoteTicket = quoteRead.begin();
     const staffTicket = staffRead.begin();
@@ -887,6 +890,7 @@ export const AppProvider = ({ children }) => {
         hardwareService.getAllBomItems()
       ]);
 
+      if (getSessionToken() !== sessionToken) return;
       if (dbModules.status === 'fulfilled' && Array.isArray(dbModules.value)) {
         setModulesList(dbModules.value);
         cacheManager.set('modules_list', dbModules.value);
@@ -1020,7 +1024,7 @@ export const AppProvider = ({ children }) => {
       setIsHardwareDbSyncing(false);
       setIsSettingsLoaded(true);
     }
-  }, [isAuthenticated, role]);
+  }, [isAuthenticated, role, currentUser?.id]);
 
   useEffect(() => {
     hydrateAllFromSupabase();
@@ -1031,7 +1035,8 @@ export const AppProvider = ({ children }) => {
     let active = true;
     let syncing = false;
     const syncFreshData = async (includeCatalog = false) => {
-      if (!isAuthenticated || syncing || !active) return;
+      const sessionToken = getSessionToken();
+      if (!isAuthenticated || !sessionToken || syncing || !active) return;
       syncing = true;
       const fileTicket = fileRead.begin();
       const quoteTicket = quoteRead.begin();
@@ -1059,7 +1064,7 @@ export const AppProvider = ({ children }) => {
         const quotes = results[1];
         const freshNotifs = results[2];
 
-        if (!active) return;
+        if (!active || getSessionToken() !== sessionToken) return;
         if (fileRead.isCurrent(fileTicket)) {
           if (files.status === 'fulfilled' && Array.isArray(files.value)) {
             const attributed = ensureCustomerFileAttribution(files.value);
@@ -1197,7 +1202,7 @@ export const AppProvider = ({ children }) => {
       clearInterval(intervalTimer);
       if (broadcastChannel) broadcastChannel.close();
     };
-  }, [isAuthenticated, role]);
+  }, [isAuthenticated, role, currentUser?.id]);
 
   // Concurrency guard and throttling to prevent overlapping in-flight network requests or loop triggers
   const isFetchingCustomerFilesRef = useRef(false);
@@ -1304,24 +1309,18 @@ export const AppProvider = ({ children }) => {
 
   // Synchronize client-only UI state with localStorage
   useEffect(() => {
-    safeSetItem('sunvine_auth', isAuthenticated ? 'true' : 'false');
+    sessionStorage.setItem('sunvine_auth', isAuthenticated ? 'true' : 'false');
   }, [isAuthenticated]);
 
   useEffect(() => {
-    safeSetItem('sunvine_role', role);
+    sessionStorage.setItem('sunvine_role', role);
   }, [role]);
 
   useEffect(() => {
-    safeSetItem('sunvine_tab', activeTab);
+    sessionStorage.setItem('sunvine_tab', activeTab);
   }, [activeTab]);
 
-  useEffect(() => {
-    safeSetItem('sunvine_current_dealer', currentDealer);
-  }, [currentDealer]);
 
-  useEffect(() => {
-    safeSetItem('sunvine_current_staff', currentStaff);
-  }, [currentStaff]);
 
   // Switch seen IDs when user or role changes
   useEffect(() => {
@@ -1522,17 +1521,38 @@ export const AppProvider = ({ children }) => {
     return resolveCapacityBom(capacityKW, capacityBomMatrix, bomRates, bomCatalog);
   };
 
-  // Auth Actions
-  const login = (userRole, userProfile = null) => {
+  const clearPrivateState = () => {
     fileRead.invalidate();
     quoteRead.invalidate();
     staffRead.invalidate();
+    cacheManager.clear();
+    setQuotations([]);
+    setCustomerFiles([]);
+    setDealers([]);
+    setStaffList([]);
+    setNotifications([]);
+    setAuditLogs([]);
+    setDesignRecords([]);
+    setCurrentDealer(null);
+    setCurrentStaff(null);
+    setPreviewQuotationState(null);
+    setEditingQuotation(null);
+    setActiveDraftQuote(null);
+    setCustomerFilesError(null);
+    setQuotationsError(null);
+    sessionStorage.removeItem('sunvine_preview_quote_id');
+  };
+
+  // Auth Actions
+  const login = (userRole, userProfile = null) => {
+    clearPrivateState();
+    setIsVerifyingSession(false);
     startTransition(() => {
       setIsAuthenticated(true);
       setRole(userRole);
       setCurrentUser(userProfile ? { ...userProfile, role: userRole } : { role: userRole });
-      safeSetItem('sunvine_auth', 'true');
-      safeSetItem('sunvine_role', userRole);
+      sessionStorage.setItem('sunvine_auth', 'true');
+      sessionStorage.setItem('sunvine_role', userRole);
       if (userRole === 'admin') {
         setActiveTab('admin_dashboard');
         pushNotificationService.autoSyncIfPermitted({ userId: 'admin', role: 'admin' });
@@ -1550,16 +1570,13 @@ export const AppProvider = ({ children }) => {
         if (userProfile) setCurrentDealer(userProfile);
       }
     });
-    // Immediately re-hydrate full database data with authenticated credentials
-    setTimeout(() => {
-      hydrateAllFromSupabase();
-    }, 50);
+
   };
 
   const logout = () => {
-    fileRead.invalidate();
-    quoteRead.invalidate();
-    staffRead.invalidate();
+    authService.logout().catch(() => {});
+    clearPrivateState();
+    setIsVerifyingSession(false);
     startTransition(() => {
       setIsAuthenticated(false);
       setCurrentUser(null);
@@ -1579,7 +1596,6 @@ export const AppProvider = ({ children }) => {
     if (typeof window !== 'undefined') {
       window.history.replaceState({ authView: 'dealer_login' }, '', '/login');
     }
-    authService.logout().catch(() => {});
   };
 
   // Enterprise Authentication & Server Verification (SEC-014)
@@ -1587,38 +1603,26 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     let isMounted = true;
     async function verifyAuthSession() {
+      const token = getSessionToken();
+      if (!token) { setIsVerifyingSession(false); return; }
       try {
-        const token = typeof window !== 'undefined'
-          ? (sessionStorage.getItem('sunvine_session_token') || localStorage.getItem('sunvine_session_token'))
-          : null;
-        const headers = token ? { Authorization: `Bearer ${token}` } : {};
-        const res = await fetch('/api/auth/verify', { method: 'GET', headers, credentials: 'include' });
-        if (!isMounted) return;
-        if (res.ok) {
-          const data = await res.json().catch(() => null);
-          if (data?.authenticated && data?.user) {
-            setIsAuthenticated(true);
-            setCurrentUser(data.user);
-            if (data.user.role) {
-              setRole(data.user.role);
-            }
-            if (data.user.role === 'dealer') {
-              setCurrentDealer(prev => ({ ...(prev || {}), ...data.user }));
-            } else if (data.user.role === 'staff') {
-              setCurrentStaff(prev => ({ ...(prev || {}), ...data.user }));
-            }
-            return;
-          }
-        }
-        if (res.status === 401 || !res.ok) {
+        const result = await authService.verifySession();
+        if (!isMounted || getSessionToken() !== token) return;
+        if (result.authenticated && result.user) {
+          const user = result.user;
+          setCurrentUser(user);
+          setRole(user.role);
+          setCurrentDealer(user.role === 'dealer' ? user : null);
+          setCurrentStaff(user.role === 'staff' ? user : null);
+          setIsAuthenticated(true);
+        } else {
+          if (!result.retryable) setSessionToken(null);
+          clearPrivateState();
           setIsAuthenticated(false);
           setCurrentUser(null);
-          localStorage.removeItem('sunvine_auth');
-          localStorage.removeItem('sunvine_current_staff');
-          localStorage.removeItem('sunvine_current_dealer');
         }
-      } catch (err) {
-        console.warn('[AppContext] Session verification notice:', err);
+      } finally {
+        if (isMounted) setIsVerifyingSession(false);
       }
     }
     verifyAuthSession();
@@ -2393,34 +2397,7 @@ export const AppProvider = ({ children }) => {
   };
 
   const updateDealerPassword = async (id, newPassword) => {
-    const cleanId = String(id || '').replace(/^#/, '').trim().toLowerCase();
-    setDealers(prev => {
-      const updated = prev.map(d => {
-        const dId = String(d.id || '').replace(/^#/, '').trim().toLowerCase();
-        const dCode = String(d.dealerCode || d.dealer_code || '').replace(/^#/, '').trim().toLowerCase();
-        const dUuid = String(d.uuid || '').replace(/^#/, '').trim().toLowerCase();
-        if (dId === cleanId || dCode === cleanId || dUuid === cleanId) {
-          return { ...d, password: newPassword };
-        }
-        return d;
-      });
-      cacheManager.set('dealers_list', updated);
-      return updated;
-    });
-    if (currentDealer) {
-      const curId = String(currentDealer.id || '').replace(/^#/, '').trim().toLowerCase();
-      const curCode = String(currentDealer.dealerCode || currentDealer.dealer_code || '').replace(/^#/, '').trim().toLowerCase();
-      if (curId === cleanId || curCode === cleanId) {
-        setCurrentDealer(prev => ({ ...prev, password: newPassword }));
-      }
-    }
-    broadcastDbEvent('SYNC_DEALERS');
-    try {
-      await authService.updatePassword('dealer', id, newPassword);
-      broadcastDbEvent('SYNC_DEALERS');
-    } catch (e) {
-      console.warn('[AppContext] Failed to update dealer password in DB:', e);
-    }
+    return requireSaved(await authService.updatePassword('dealer', id, newPassword), 'Password update failed.');
   };
 
   const deleteDealer = async (id) => {
@@ -3264,6 +3241,7 @@ export const AppProvider = ({ children }) => {
     currentUser,
     setCurrentUser,
     isAuthenticated,
+    isVerifyingSession,
     authView,
     setAuthView,
     login,
@@ -3430,6 +3408,7 @@ export const AppProvider = ({ children }) => {
     currentUser,
     hydrateAllFromSupabase,
     isAuthenticated,
+    isVerifyingSession,
     authView,
     role,
     activeTab,

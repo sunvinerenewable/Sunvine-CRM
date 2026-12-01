@@ -14,8 +14,8 @@
  *   - Direct DB read failure → 503 Service Unavailable (fail closed)
  */
 
-import { verifyJwt } from './jwt.js';
-import { cacheAside } from './redis.js';
+import { verifyJwt, extractAuthToken } from './jwt.js';
+import { cacheAside, redisGet } from './redis.js';
 import { query, getSupabaseServiceClient } from './db.js';
 
 /**
@@ -25,16 +25,7 @@ import { query, getSupabaseServiceClient } from './db.js';
  * @returns {string|null}
  */
 export function extractToken(req) {
-  const cookieHeader = req.headers?.cookie || '';
-  const cookieMatch = cookieHeader.match(/sunvine_auth_token=([^;]+)/);
-  if (cookieMatch) return decodeURIComponent(cookieMatch[1]);
-
-  const authHeader = req.headers?.authorization || '';
-  if (authHeader.toLowerCase().startsWith('bearer ')) {
-    return authHeader.slice(7).trim();
-  }
-
-  return null;
+  return extractAuthToken(req);
 }
 
 /**
@@ -200,6 +191,17 @@ export async function requireUser(req, res, options = {}) {
   }
 
   const payload = result.payload;
+  if (payload.jti) {
+    try {
+      if (await redisGet('session:blacklist:' + payload.jti)) {
+        res.status(401).json({ error: 'Session ended. Please sign in again.' });
+        return null;
+      }
+    } catch {
+      res.status(503).json({ error: 'Authentication service temporarily unavailable.' });
+      return null;
+    }
+  }
 
   if (options.roles) {
     const allowed = Array.isArray(options.roles) ? options.roles : [options.roles];

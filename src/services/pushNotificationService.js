@@ -1,3 +1,4 @@
+import { portalFetch } from './sessionTransport.js';
 /**
  * Sunvine Solar EPC - Push Notification Service
  * Manages W3C Web Push registration, OS-level permissions, and server Web Push notification dispatch.
@@ -68,7 +69,7 @@ export const pushNotificationService = {
     if (envKey) return envKey;
 
     try {
-      const res = await fetch('/api/push-subscription');
+      const res = await portalFetch('/api/push-subscription');
       if (res.ok) {
         const data = await res.json();
         return data.vapidPublicKey || null;
@@ -132,7 +133,7 @@ export const pushNotificationService = {
 
       // 4. Send subscription payload to backend
       const subJson = subscription.toJSON();
-      const res = await fetch('/api/push-subscription', {
+      const res = await portalFetch('/api/push-subscription', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -184,7 +185,7 @@ export const pushNotificationService = {
         await subscription.unsubscribe();
 
         // Notify backend
-        await fetch('/api/push-subscription', {
+        await portalFetch('/api/push-subscription', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'unsubscribe', endpoint })
@@ -233,7 +234,7 @@ export const pushNotificationService = {
         roofType
       };
 
-      const res = await fetch('/api/push-notify', {
+      const res = await portalFetch('/api/push-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -263,7 +264,7 @@ export const pushNotificationService = {
   }) {
     // Server-side Web Push dispatch
     try {
-      await fetch('/api/push-notify', {
+      await portalFetch('/api/push-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -292,7 +293,7 @@ export const pushNotificationService = {
   }) {
     // Server-side Web Push dispatch
     try {
-      await fetch('/api/push-notify', {
+      await portalFetch('/api/push-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -317,7 +318,7 @@ export const pushNotificationService = {
     cancelledBy
   }) {
     try {
-      await fetch('/api/push-notify', {
+      await portalFetch('/api/push-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -340,7 +341,7 @@ export const pushNotificationService = {
     restoredBy
   }) {
     try {
-      await fetch('/api/push-notify', {
+      await portalFetch('/api/push-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -358,7 +359,7 @@ export const pushNotificationService = {
    */
   async sendTestPush({ targetUserId, role = 'admin' } = {}) {
     try {
-      const res = await fetch('/api/push-notify', {
+      const res = await portalFetch('/api/push-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

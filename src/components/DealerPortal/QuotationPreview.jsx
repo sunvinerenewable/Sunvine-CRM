@@ -65,7 +65,6 @@ export default function QuotationPreview({
       urlParams.get('quoteId') ||
       urlParams.get('quotationId') ||
       sessionStorage.getItem('sunvine_preview_quote_id') ||
-      localStorage.getItem('sunvine_preview_quote_id') ||
       null
     );
   };
@@ -144,7 +143,7 @@ export default function QuotationPreview({
       new URLSearchParams(window.location.search).get('id') ||
       new URLSearchParams(window.location.search).get('quoteId') ||
       sessionStorage.getItem('sunvine_preview_quote_id') ||
-      localStorage.getItem('sunvine_preview_quote_id')
+      null
     ) : null);
 
     if (targetQuoteId) {
@@ -192,7 +191,7 @@ export default function QuotationPreview({
     if (typeof window === 'undefined' || !activeQuotation?.id || activeQuotation.residentialPackage) return;
     try {
       sessionStorage.setItem('sunvine_preview_quote_id', activeQuotation.id);
-      localStorage.setItem('sunvine_preview_quote_id', activeQuotation.id);
+
       if (!isPublicView && window.location.pathname.includes('preview-quotation')) {
         const params = new URLSearchParams(window.location.search);
         if (params.get('id') !== activeQuotation.id) {

@@ -26,7 +26,7 @@ function setupFetchMock(handler) {
   };
 }
 
-test('C2: customerFileService mutations send credentials: include to /api/customer-files', async () => {
+test('C2: customerFileService mutations send credentials: omit to /api/customer-files', async () => {
   const calls = [];
   const restoreFetch = setupFetchMock(async (url, options) => {
     calls.push({ url, options });
@@ -42,7 +42,7 @@ test('C2: customerFileService mutations send credentials: include to /api/custom
     await customerFileService.saveCustomerFile({ id: 'CF-1001', customerName: 'Ramesh Patel' });
     assert.strictEqual(calls.length, 1);
     assert.strictEqual(calls[0].url, '/api/customer-files');
-    assert.strictEqual(calls[0].options.credentials, 'include');
+    assert.strictEqual(calls[0].options.credentials, 'omit');
     assert.strictEqual(calls[0].options.method, 'POST');
     const saveBody = JSON.parse(calls[0].options.body);
     assert.strictEqual(saveBody.action, 'save');
@@ -51,7 +51,7 @@ test('C2: customerFileService mutations send credentials: include to /api/custom
     // 2. Update
     await customerFileService.updateCustomerFile('CF-1001', { phone: '9876543210' });
     assert.strictEqual(calls.length, 2);
-    assert.strictEqual(calls[1].options.credentials, 'include');
+    assert.strictEqual(calls[1].options.credentials, 'omit');
     const updateBody = JSON.parse(calls[1].options.body);
     assert.strictEqual(updateBody.action, 'update');
     assert.strictEqual(updateBody.fileId, 'CF-1001');
@@ -59,21 +59,21 @@ test('C2: customerFileService mutations send credentials: include to /api/custom
     // 3. Cancel
     await customerFileService.cancelCustomerFile('CF-1001', 'Customer opted out', 'Admin');
     assert.strictEqual(calls.length, 3);
-    assert.strictEqual(calls[2].options.credentials, 'include');
+    assert.strictEqual(calls[2].options.credentials, 'omit');
     const cancelBody = JSON.parse(calls[2].options.body);
     assert.strictEqual(cancelBody.action, 'cancel');
 
     // 4. Restore
     await customerFileService.restoreCustomerFile('CF-1001');
     assert.strictEqual(calls.length, 4);
-    assert.strictEqual(calls[3].options.credentials, 'include');
+    assert.strictEqual(calls[3].options.credentials, 'omit');
     const restoreBody = JSON.parse(calls[3].options.body);
     assert.strictEqual(restoreBody.action, 'restore');
 
     // 5. Delete
     await customerFileService.deleteCustomerFile('CF-1001');
     assert.strictEqual(calls.length, 5);
-    assert.strictEqual(calls[4].options.credentials, 'include');
+    assert.strictEqual(calls[4].options.credentials, 'omit');
     const deleteBody = JSON.parse(calls[4].options.body);
     assert.strictEqual(deleteBody.action, 'delete');
   } finally {
@@ -81,7 +81,7 @@ test('C2: customerFileService mutations send credentials: include to /api/custom
   }
 });
 
-test('C2: quotationService includes request_id, credentials: include, and sends to /api/quotations', async () => {
+test('C2: quotationService includes request_id, credentials: omit, and sends to /api/quotations', async () => {
   const calls = [];
   const restoreFetch = setupFetchMock(async (url, options) => {
     calls.push({ url, options });
@@ -104,7 +104,7 @@ test('C2: quotationService includes request_id, credentials: include, and sends 
     assert.strictEqual(res.success, true);
     assert.strictEqual(calls.length, 1);
     assert.strictEqual(calls[0].url, '/api/quotations');
-    assert.strictEqual(calls[0].options.credentials, 'include');
+    assert.strictEqual(calls[0].options.credentials, 'omit');
     const reqBody = JSON.parse(calls[0].options.body);
     assert.strictEqual(reqBody.action, 'save');
     assert.ok(reqBody.request_id, 'request_id must be present in save payload (idempotency key)');
@@ -112,7 +112,7 @@ test('C2: quotationService includes request_id, credentials: include, and sends 
     // 2. Status update
     await quotationService.updateQuotationStatus('SV-2026-Q001', 'Approved');
     assert.strictEqual(calls.length, 2);
-    assert.strictEqual(calls[1].options.credentials, 'include');
+    assert.strictEqual(calls[1].options.credentials, 'omit');
     const statusBody = JSON.parse(calls[1].options.body);
     assert.strictEqual(statusBody.action, 'status');
     assert.strictEqual(statusBody.newStatus, 'Approved');
@@ -120,7 +120,7 @@ test('C2: quotationService includes request_id, credentials: include, and sends 
     // 3. Delete quotation
     await quotationService.deleteQuotation('SV-2026-Q001');
     assert.strictEqual(calls.length, 3);
-    assert.strictEqual(calls[2].options.credentials, 'include');
+    assert.strictEqual(calls[2].options.credentials, 'omit');
     const delBody = JSON.parse(calls[2].options.body);
     assert.strictEqual(delBody.action, 'delete');
   } finally {
@@ -128,7 +128,7 @@ test('C2: quotationService includes request_id, credentials: include, and sends 
   }
 });
 
-test('C2: dealerService & adminAccountService send credentials: include to backend endpoints', async () => {
+test('C2: dealerService & adminAccountService send credentials: omit to backend endpoints', async () => {
   const calls = [];
   const restoreFetch = setupFetchMock(async (url, options) => {
     calls.push({ url, options });
@@ -148,29 +148,29 @@ test('C2: dealerService & adminAccountService send credentials: include to backe
       mobile: '9876501234'
     });
     assert.ok(calls.length >= 1);
-    assert.strictEqual(calls[0].options.credentials, 'include');
+    assert.strictEqual(calls[0].options.credentials, 'omit');
     assert.ok(calls[0].url.includes('/api/auth/admin-dealers') || calls[0].url.includes('/api/auth/manage-credentials'));
 
     // Update dealer
     await dealerService.updateDealer('SV-DLR-01', { firmName: 'Sun Solar Pro' });
     const updateCall = calls[calls.length - 1];
-    assert.strictEqual(updateCall.options.credentials, 'include');
+    assert.strictEqual(updateCall.options.credentials, 'omit');
 
     // Delete dealer
     await dealerService.deleteDealer('SV-DLR-01');
     const delCall = calls[calls.length - 1];
-    assert.strictEqual(delCall.options.credentials, 'include');
+    assert.strictEqual(delCall.options.credentials, 'omit');
 
     // adminAccountService delete
     await adminAccountService.deleteDealer('SV-DLR-01');
     const adminDelCall = calls[calls.length - 1];
-    assert.strictEqual(adminDelCall.options.credentials, 'include');
+    assert.strictEqual(adminDelCall.options.credentials, 'omit');
   } finally {
     restoreFetch();
   }
 });
 
-test('C2: staffService sends credentials: include to /api/auth/admin-staff', async () => {
+test('C2: staffService sends credentials: omit to /api/auth/admin-staff', async () => {
   const calls = [];
   const restoreFetch = setupFetchMock(async (url, options) => {
     calls.push({ url, options });
@@ -188,22 +188,22 @@ test('C2: staffService sends credentials: include to /api/auth/admin-staff', asy
       role: 'Solar Field Executive'
     });
     assert.ok(calls.length >= 1);
-    assert.strictEqual(calls[0].options.credentials, 'include');
+    assert.strictEqual(calls[0].options.credentials, 'omit');
     assert.ok(calls[0].url.includes('/api/auth/admin-staff') || calls[0].url.includes('/api/auth/manage-credentials'));
 
     await staffService.updateStaff('STF-101', { name: 'Sneha Dave' });
     const lastCall = calls[calls.length - 1];
-    assert.strictEqual(lastCall.options.credentials, 'include');
+    assert.strictEqual(lastCall.options.credentials, 'omit');
 
     await staffService.deleteStaff('STF-101');
     const delCall = calls[calls.length - 1];
-    assert.strictEqual(delCall.options.credentials, 'include');
+    assert.strictEqual(delCall.options.credentials, 'omit');
   } finally {
     restoreFetch();
   }
 });
 
-test('C2: pricingService sends credentials: include to /api/auth/admin-pricing', async () => {
+test('C2: pricingService sends credentials: omit to /api/auth/admin-pricing', async () => {
   const calls = [];
   const restoreFetch = setupFetchMock(async (url, options) => {
     calls.push({ url, options });
@@ -218,23 +218,23 @@ test('C2: pricingService sends credentials: include to /api/auth/admin-pricing',
     await pricingService.savePricingPresets({ baseRatePerKw: 58000, subsidyCap: 78000 });
     const presetCall = calls.find(c => c.url === '/api/auth/admin-pricing' && JSON.parse(c.options.body).op === 'upsert-presets');
     assert.ok(presetCall);
-    assert.strictEqual(presetCall.options.credentials, 'include');
+    assert.strictEqual(presetCall.options.credentials, 'omit');
 
     await pricingService.saveBosMatrix([{ capacityKW: 3, noOfModules: 6 }]);
     const bosCall = calls.find(c => c.url === '/api/auth/admin-pricing' && JSON.parse(c.options.body).op === 'upsert-bos');
     assert.ok(bosCall);
-    assert.strictEqual(bosCall.options.credentials, 'include');
+    assert.strictEqual(bosCall.options.credentials, 'omit');
 
     await pricingService.saveTierMargins({ Gold: { defaultMarginPerKw: 4000 } });
     const tierCall = calls.find(c => c.url === '/api/auth/admin-pricing' && JSON.parse(c.options.body).op === 'upsert-tier-margins');
     assert.ok(tierCall);
-    assert.strictEqual(tierCall.options.credentials, 'include');
+    assert.strictEqual(tierCall.options.credentials, 'omit');
   } finally {
     restoreFetch();
   }
 });
 
-test('C2: hardwareService sends credentials: include to /api/auth/admin-hardware and admin-pricing', async () => {
+test('C2: hardwareService sends credentials: omit to /api/auth/admin-hardware and admin-pricing', async () => {
   const calls = [];
   const restoreFetch = setupFetchMock(async (url, options) => {
     calls.push({ url, options });
@@ -250,25 +250,25 @@ test('C2: hardwareService sends credentials: include to /api/auth/admin-hardware
     await hardwareService.saveModule({ id: 'mod-1', brand: 'Adani Solar', model: 'Shine 550W' });
     const modCall = calls.find(c => c.url === '/api/auth/admin-hardware' && JSON.parse(c.options.body).op === 'upsert-module');
     assert.ok(modCall);
-    assert.strictEqual(modCall.options.credentials, 'include');
+    assert.strictEqual(modCall.options.credentials, 'omit');
 
     // Inverter
     await hardwareService.saveInverter({ id: 'inv-1', brand: 'Sungrow', model: 'SG5.0RS' });
     const invCall = calls.find(c => c.url === '/api/auth/admin-hardware' && JSON.parse(c.options.body).op === 'upsert-inverter');
     assert.ok(invCall);
-    assert.strictEqual(invCall.options.credentials, 'include');
+    assert.strictEqual(invCall.options.credentials, 'omit');
 
     // BOM Item
     await hardwareService.saveBomItem({ id: 'bom-1', name: 'HDG Structure 2.5m', defaultRate: 1500 });
     const bomCall = calls.find(c => c.url === '/api/auth/admin-pricing' && JSON.parse(c.options.body).op === 'upsert-bom');
     assert.ok(bomCall);
-    assert.strictEqual(bomCall.options.credentials, 'include');
+    assert.strictEqual(bomCall.options.credentials, 'omit');
   } finally {
     restoreFetch();
   }
 });
 
-test('C2: settingsService & systemSettingsService send credentials: include to /api/auth/admin-settings', async () => {
+test('C2: settingsService & systemSettingsService send credentials: omit to /api/auth/admin-settings', async () => {
   const calls = [];
   const restoreFetch = setupFetchMock(async (url, options) => {
     calls.push({ url, options });
@@ -283,20 +283,20 @@ test('C2: settingsService & systemSettingsService send credentials: include to /
     await settingsService.saveSystemSettings('companyProfile', { name: 'Sunvine Renewable Energy' });
     const setCall = calls.find(c => c.url === '/api/auth/admin-settings' && JSON.parse(c.options.body).op === 'upsert');
     assert.ok(setCall);
-    assert.strictEqual(setCall.options.credentials, 'include');
+    assert.strictEqual(setCall.options.credentials, 'omit');
     const body = JSON.parse(setCall.options.body);
     assert.strictEqual(body.section, 'company_profile');
 
     await systemSettingsService.saveSystemSettings({ name: 'Sunvine HQ' });
     const sysCall = calls.find(c => c.url === '/api/auth/admin-settings' && JSON.parse(c.options.body).op === 'upsert');
     assert.ok(sysCall);
-    assert.strictEqual(sysCall.options.credentials, 'include');
+    assert.strictEqual(sysCall.options.credentials, 'omit');
   } finally {
     restoreFetch();
   }
 });
 
-test('C2: documentMasterService sends credentials: include to /api/auth/admin-document-master', async () => {
+test('C2: documentMasterService sends credentials: omit to /api/auth/admin-document-master', async () => {
   const calls = [];
   const restoreFetch = setupFetchMock(async (url, options) => {
     calls.push({ url, options });
@@ -311,18 +311,18 @@ test('C2: documentMasterService sends credentials: include to /api/auth/admin-do
     await documentMasterService.upsertDocument({ key: 'electricity_bill', label: 'Electricity Bill' });
     const upsertCall = calls.find(c => c.url === '/api/auth/admin-document-master' && JSON.parse(c.options.body).op === 'upsert');
     assert.ok(upsertCall);
-    assert.strictEqual(upsertCall.options.credentials, 'include');
+    assert.strictEqual(upsertCall.options.credentials, 'omit');
 
     await documentMasterService.deleteDocument('electricity_bill');
     const delCall = calls.find(c => c.url === '/api/auth/admin-document-master' && JSON.parse(c.options.body).op === 'delete');
     assert.ok(delCall);
-    assert.strictEqual(delCall.options.credentials, 'include');
+    assert.strictEqual(delCall.options.credentials, 'omit');
   } finally {
     restoreFetch();
   }
 });
 
-test('C2: auditLogService sends credentials: include to /api/auth/admin-audit-logs', async () => {
+test('C2: auditLogService sends credentials: omit to /api/auth/admin-audit-logs', async () => {
   const calls = [];
   const restoreFetch = setupFetchMock(async (url, options) => {
     calls.push({ url, options });
@@ -337,7 +337,7 @@ test('C2: auditLogService sends credentials: include to /api/auth/admin-audit-lo
     await auditLogService.logEvent('login_success', 'AUTH', 'user-1', { ip: '127.0.0.1' });
     assert.ok(calls.length >= 1);
     assert.strictEqual(calls[0].url, '/api/auth/admin-audit-logs');
-    assert.strictEqual(calls[0].options.credentials, 'include');
+    assert.strictEqual(calls[0].options.credentials, 'omit');
     const body = JSON.parse(calls[0].options.body);
     assert.strictEqual(body.op, 'log');
   } finally {
@@ -366,7 +366,7 @@ test('C2: googlePlacesNearbyService does not read API keys from localStorage (SE
 
     assert.strictEqual(calls.length, 1);
     assert.strictEqual(calls[0].url, '/api/places-nearby');
-    assert.strictEqual(calls[0].options.credentials, 'include');
+    assert.strictEqual(calls[0].options.credentials, 'omit');
     const body = JSON.parse(calls[0].options.body);
     assert.strictEqual(body.apiKey, undefined, 'API key should not be passed from client (server-side resolution)');
     assert.strictEqual(body.geoapifyKey, undefined, 'Geoapify key should not be passed from client');

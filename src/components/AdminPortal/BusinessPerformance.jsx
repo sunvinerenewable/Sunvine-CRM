@@ -1,3 +1,4 @@
+import { portalFetch } from '../../services/sessionTransport.js';
 import { getSessionToken } from '../../services/authService.js';
 import ListPagination, { useListPage } from '../Shared/ListPagination.jsx';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -137,7 +138,7 @@ export default function BusinessPerformance() {
     if (!isAdminRole) return;
     const controller = new AbortController();
     const token = getSessionToken();
-    fetch('/api/quotations?action=business-totals', {
+    portalFetch('/api/quotations?action=business-totals', {
       credentials: 'include',
       headers: token ? { Authorization: 'Bearer ' + token } : {},
       signal: controller.signal

@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { portalFetch } from './sessionTransport.js';
 import { getSessionToken } from './authService';
 
 /**
@@ -23,7 +23,7 @@ export const ledgerService = {
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const url = `/api/ledger?dealer_id=${encodeURIComponent(dealerId)}`;
       
-      const res = await fetch(url, { headers, credentials: 'include' });
+      const res = await portalFetch(url, { headers, credentials: 'include' });
       if (res.ok) {
         const data = await res.json().catch(() => null);
         if (data?.success && Array.isArray(data.entries)) {
@@ -56,7 +56,7 @@ export const ledgerService = {
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       };
 
-      const res = await fetch('/api/ledger', {
+      const res = await portalFetch('/api/ledger', {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -75,41 +75,7 @@ export const ledgerService = {
       }
     } catch (_) {}
 
-    // 2. Direct Supabase fallback
-    try {
-      const year = new Date().getFullYear();
-      const rand = Math.floor(1000 + Math.random() * 9000);
-      const voucherNo = voucherData.voucher_no || `VCH-${year}-${Date.now().toString(36).toUpperCase().slice(-4)}-${rand}`;
-
-      const payload = {
-        voucher_no: voucherNo,
-        dealer_id: voucherData.dealer_id,
-        dealer_code: voucherData.dealer_code || '',
-        dealer_name: voucherData.dealer_name || 'Dealer Partner',
-        customer_file_id: voucherData.customer_file_id || null,
-        customer_name: voucherData.customer_name || null,
-        entry_date: voucherData.entry_date || new Date().toISOString().split('T')[0],
-        entry_type: String(voucherData.entry_type).toUpperCase(),
-        category: voucherData.category,
-        amount: Number(voucherData.amount),
-        payment_mode: voucherData.payment_mode || 'BANK_TRANSFER',
-        reference_no: voucherData.reference_no || '',
-        narration: String(voucherData.narration || '').trim(),
-        proof_url: voucherData.proof_url || null,
-        created_by: voucherData.created_by || 'Administrator'
-      };
-
-      const { data, error } = await supabase
-        .from('dealer_ledger_entries')
-        .insert([payload])
-        .select()
-        .single();
-
-      if (error) throw error;
-      return { success: true, entry: data };
-    } catch (err) {
-      return { success: false, error: err.message };
-    }
+    return { success: false, error: 'Unable to create voucher. Please retry.' };
   },
 
   /**
@@ -119,7 +85,7 @@ export const ledgerService = {
     try {
       const token = getSessionToken();
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await fetch(`/api/ledger?id=${encodeURIComponent(id)}`, {
+      const res = await portalFetch(`/api/ledger?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers,
         credentials: 'include'
@@ -127,12 +93,6 @@ export const ledgerService = {
       if (res.ok) return { success: true };
     } catch (_) {}
 
-    try {
-      const { error } = await supabase.from('dealer_ledger_entries').delete().eq('id', id);
-      if (error) throw error;
-      return { success: true };
-    } catch (err) {
-      return { success: false, error: err.message };
-    }
+    return { success: false, error: 'Unable to delete voucher. Please retry.' };
   }
 };

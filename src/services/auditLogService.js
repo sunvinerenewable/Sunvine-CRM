@@ -1,3 +1,4 @@
+import { portalFetch } from './sessionTransport.js';
 import { supabase } from '../lib/supabase.js';
 
 export const auditLogService = {
@@ -7,7 +8,7 @@ export const auditLogService = {
   async getAuditLogs(limit = 100) {
     // 1. Try secure admin audit log endpoint
     try {
-      const res = await fetch('/api/auth/admin-audit-logs', {
+      const res = await portalFetch('/api/auth/admin-audit-logs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -97,7 +98,7 @@ export const auditLogService = {
     }
 
     try {
-      await fetch('/api/auth/admin-audit-logs', {
+      await portalFetch('/api/auth/admin-audit-logs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -153,7 +154,7 @@ export const auditLogService = {
   async saveNotification(notif) {
     if (!notif || !notif.id) return { success: false };
     try {
-      await fetch('/api/push-notify', {
+      await portalFetch('/api/push-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

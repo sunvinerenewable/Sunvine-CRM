@@ -1,3 +1,4 @@
+import { portalFetch } from '../../services/sessionTransport.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ResidentialPackagePricing } from '../DealerPortal/PDFTemplate';
@@ -31,7 +32,7 @@ function CardHeading({ icon, title, description }) {
 async function request(action, data) {
   const token = sessionStorage.getItem('sunvine_session_token');
   const auth = token ? { Authorization: 'Bearer ' + token } : {};
-  const response = await fetch(data ? '/api/quotations' : '/api/quotations?action=' + action, data ? {
+  const response = await portalFetch(data ? '/api/quotations' : '/api/quotations?action=' + action, data ? {
     method: 'POST',
     credentials: 'include',
     headers: { ...auth, 'Content-Type': 'application/json' },

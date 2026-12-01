@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase.js';
+import { portalFetch, getSessionToken, setSessionToken } from './sessionTransport.js';
 
 /**
  * Enterprise Authentication Service
@@ -41,7 +41,7 @@ function clearClientLimit(key) { rateLimitCache.delete(key); }
 
 async function callLoginApi(payload) {
   try {
-    const res = await fetch('/api/auth/login', {
+    const res = await portalFetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -61,51 +61,31 @@ async function callLoginApi(payload) {
   }
 }
 
-export function getSessionToken() {
-  if (typeof window === 'undefined') return null;
-  return sessionStorage.getItem('sunvine_session_token') || localStorage.getItem('sunvine_session_token') || null;
-}
-
-export function setSessionToken(token) {
-  if (typeof window === 'undefined') return;
-  if (token) {
-    sessionStorage.setItem('sunvine_session_token', token);
-    localStorage.setItem('sunvine_session_token', token);
-  } else {
-    sessionStorage.removeItem('sunvine_session_token');
-    localStorage.removeItem('sunvine_session_token');
-  }
-}
+export { getSessionToken, setSessionToken } from './sessionTransport.js';
 
 export const authService = {
   async logout() {
-    try {
-      const token = getSessionToken();
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      await fetch('/api/auth/logout', { method: 'POST', headers, credentials: 'include' });
-    } catch { /* offline */ }
+    const request = getSessionToken() ? portalFetch('/api/auth/logout', { method: 'POST' }) : Promise.resolve();
     setSessionToken(null);
-    try {
-      sessionStorage.removeItem('sunvine_session_role');
-      sessionStorage.removeItem('sunvine_session_user');
-      sessionStorage.removeItem('sunvine_session_auth');
-      sessionStorage.removeItem('sunvine_session_tab');
-    } catch (_) {}
-    // Also clear any lingering Supabase anon session
-    try { await supabase.auth.signOut(); } catch { /* ignore */ }
+    for (const key of ['sunvine_session_role', 'sunvine_session_user', 'sunvine_session_auth', 'sunvine_session_tab']) {
+      try { sessionStorage.removeItem(key); } catch {}
+    }
+    try { await request; } catch { /* offline */ }
   },
 
   async verifySession() {
     try {
       const token = getSessionToken();
+      if (!token) return { authenticated: false };
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await fetch('/api/auth/verify', { method: 'GET', headers, credentials: 'include' });
+      const res = await portalFetch('/api/auth/verify', { method: 'GET', headers, credentials: 'include' });
       if (res.ok) {
         const data = await res.json().catch(() => null);
         if (data?.authenticated && data?.user) return { authenticated: true, user: data.user };
       }
+      if (res.status === 401 || res.status === 403) return { authenticated: false };
     } catch { /* network */ }
-    return { authenticated: false };
+    return { authenticated: false, retryable: true };
   },
 
   async loginAdmin(identifier, password) {
@@ -116,7 +96,7 @@ export const authService = {
     if (!rateCheck.allowed) return { success: false, error: rateCheck.message };
 
     const apiRes = await callLoginApi({ role: 'admin', identifier: cleanIdentifier, password });
-    if (apiRes.ok) {
+    if (apiRes.ok && apiRes.data?.token) {
       clearClientLimit(rateKey);
       if (apiRes.data?.token) setSessionToken(apiRes.data.token);
       return { success: true, user: apiRes.data.user };
@@ -136,7 +116,7 @@ export const authService = {
     if (!rateCheck.allowed) return { success: false, error: rateCheck.message };
 
     const apiRes = await callLoginApi({ role: 'dealer', identifier: cleanMobile, password });
-    if (apiRes.ok) {
+    if (apiRes.ok && apiRes.data?.token) {
       clearClientLimit(rateKey);
       if (apiRes.data?.token) setSessionToken(apiRes.data.token);
       return { success: true, dealer: apiRes.data.user };
@@ -155,7 +135,7 @@ export const authService = {
     if (!rateCheck.allowed) return { success: false, error: rateCheck.message };
 
     const apiRes = await callLoginApi({ role: 'staff', identifier: cleanMobile, password, staffRole: selectedRole });
-    if (apiRes.ok) {
+    if (apiRes.ok && apiRes.data?.token) {
       clearClientLimit(rateKey);
       if (apiRes.data?.token) setSessionToken(apiRes.data.token);
       return { success: true, staff: apiRes.data.user };
@@ -176,7 +156,7 @@ export const authService = {
         ? { dealerCode: identifier, password: newPassword }
         : { staffId: identifier, password: newPassword };
 
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

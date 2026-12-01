@@ -1,3 +1,4 @@
+import { portalFetch } from './sessionTransport.js';
 import { fetchAllPages } from './fetchAllPages.js';
 import { getCancellationRetentionStatus } from '../utils/documentUtils.js';
 
@@ -13,7 +14,7 @@ export const customerFileService = {
     if (!file || !file.id) return { success: false, error: 'File ID required' };
 
     try {
-      const res = await fetch('/api/customer-files', {
+      const res = await portalFetch('/api/customer-files', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -38,7 +39,7 @@ export const customerFileService = {
     if (!fileId) return { success: false, error: 'File ID required' };
 
     try {
-      const res = await fetch('/api/customer-files', {
+      const res = await portalFetch('/api/customer-files', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -64,7 +65,7 @@ export const customerFileService = {
     if (!fileId) return { success: false, error: 'File ID required' };
 
     try {
-      const res = await fetch('/api/customer-files', {
+      const res = await portalFetch('/api/customer-files', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -98,7 +99,7 @@ export const customerFileService = {
     }
 
     try {
-      const res = await fetch('/api/customer-files', {
+      const res = await portalFetch('/api/customer-files', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -124,7 +125,7 @@ export const customerFileService = {
     if (!fileId) return { success: false, error: 'File ID required' };
 
     try {
-      const res = await fetch('/api/customer-files', {
+      const res = await portalFetch('/api/customer-files', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -150,7 +151,7 @@ export const customerFileService = {
     if (!fileId) return { success: false, error: 'File ID required' };
 
     try {
-      const res = await fetch('/api/customer-files', {
+      const res = await portalFetch('/api/customer-files', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -173,7 +174,7 @@ export const customerFileService = {
     if (!fileId) return { success: false, error: 'File ID required' };
 
     try {
-      const res = await fetch('/api/customer-files', {
+      const res = await portalFetch('/api/customer-files', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

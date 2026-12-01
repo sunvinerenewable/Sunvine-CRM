@@ -1,9 +1,10 @@
+import { portalFetch } from './sessionTransport.js';
 import { supabase } from '../lib/supabase.js';
 import { MASTER_DOCUMENTATION_POLICIES } from '../data/documentationPolicies.js';
 
 async function invalidateCatalogCache(keys) {
   try {
-    await fetch('/api/catalog', {
+    await portalFetch('/api/catalog', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -19,7 +20,7 @@ export const settingsService = {
   async getSystemSettings() {
     // 1. Try secure admin settings endpoint or catalog
     try {
-      const res = await fetch('/api/auth/admin-settings', {
+      const res = await portalFetch('/api/auth/admin-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -96,7 +97,7 @@ export const settingsService = {
     const section = colMap[sectionKey] || sectionKey;
 
     try {
-      const res = await fetch('/api/auth/admin-settings', {
+      const res = await portalFetch('/api/auth/admin-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -173,7 +174,7 @@ export const settingsService = {
    */
   async savePricingPresets(presets) {
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -198,7 +199,7 @@ export const settingsService = {
   async saveBosPriceMatrix(matrixRows) {
     if (!Array.isArray(matrixRows) || matrixRows.length === 0) return { success: true };
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -292,7 +293,7 @@ export const settingsService = {
    */
   async getAuditLogs(limit = 100) {
     try {
-      const res = await fetch('/api/auth/admin-audit-logs', {
+      const res = await portalFetch('/api/auth/admin-audit-logs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -362,7 +363,7 @@ export const settingsService = {
     if (!logEntry) return;
 
     try {
-      await fetch('/api/auth/admin-audit-logs', {
+      await portalFetch('/api/auth/admin-audit-logs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

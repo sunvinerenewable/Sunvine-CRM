@@ -524,77 +524,16 @@ test('BUG-08 RESOLUTION: quotationService.getLocalQuotationById is defined and e
   assert.equal(typeof getLocalQuotationById, 'function', 'Named export getLocalQuotationById must be exported from quotationService');
 });
 
-test('BUG-08 RESOLUTION: getLocalQuotationById retrieves and normalizes quotations from localStorage', () => {
-  // Setup mock localStorage environment in Node
-  const storageMap = new Map();
-  const mockLocalStorage = {
-    getItem: (key) => storageMap.get(key) || null,
-    setItem: (key, val) => storageMap.set(key, String(val)),
-    removeItem: (key) => storageMap.delete(key),
-    clear: () => storageMap.clear()
-  };
-
+test('Legacy quotation storage is ignored', () => {
   const originalWindow = globalThis.window;
-  const originalLocalStorage = globalThis.localStorage;
-
+  const originalStorage = globalThis.localStorage;
   try {
     globalThis.window = {};
-    globalThis.localStorage = mockLocalStorage;
-
-    // Seed mock localStorage with primary quotation ledger
-    const sampleQuote = {
-      id: 'SV-2026-Q888',
-      quoteId: 'SV-2026-Q888',
-      customerName: 'Anil Desai',
-      customerPhone: '9898012345',
-      systemCapacityKW: 4.5,
-      totalAmount: 220000,
-      subsidyAmount: 78000,
-      netPayable: 142000,
-      shareToken: 'tok_anil_888'
-    };
-    mockLocalStorage.setItem('sunvine_quotations', JSON.stringify([sampleQuote]));
-
-    // 1. Retrieve by exact quotation ID
-    const foundById = quotationService.getLocalQuotationById('SV-2026-Q888');
-    assert.ok(foundById, 'Quotation must be found by ID');
-    assert.equal(foundById.customerName, 'Anil Desai');
-    assert.equal(foundById.systemCapacityKW, 4.5);
-    assert.ok(foundById.annualGenerationUnits > 0, 'Must normalize annualGenerationUnits');
-
-    // 2. Retrieve case-insensitively
-    const foundCaseInsensitive = quotationService.getLocalQuotationById('sv-2026-q888');
-    assert.ok(foundCaseInsensitive, 'Must support case-insensitive lookup');
-
-    // 3. Retrieve by shareToken
-    const foundByToken = quotationService.getLocalQuotationById('tok_anil_888');
-    assert.ok(foundByToken, 'Must support shareToken lookup');
-    assert.equal(foundByToken.id, 'SV-2026-Q888');
-
-    // 4. Retrieve from preview cache key
-    const previewQuote = {
-      id: 'SV-PREVIEW-001',
-      customerName: 'Preview Customer',
-      systemCapacityKW: 3.3,
-      totalAmount: 180000
-    };
-    mockLocalStorage.setItem('sunvine_preview_quotation', JSON.stringify(previewQuote));
-    const foundPreview = quotationService.getLocalQuotationById('SV-PREVIEW-001');
-    assert.ok(foundPreview, 'Must locate quotes in preview cache key');
-    assert.equal(foundPreview.customerName, 'Preview Customer');
-
-    // 5. Unknown ID returns null safely without throwing
-    const notFound = quotationService.getLocalQuotationById('NON_EXISTENT_ID');
-    assert.equal(notFound, null, 'Non-existent quote must return null');
-
-    // 6. Empty / null input returns null
-    assert.equal(quotationService.getLocalQuotationById(''), null);
-    assert.equal(quotationService.getLocalQuotationById(null), null);
-    assert.equal(quotationService.getLocalQuotationById(undefined), null);
-
+    globalThis.localStorage = { getItem: () => JSON.stringify([{ id: 'Q1' }]) };
+    assert.equal(quotationService.getLocalQuotationById('Q1'), null);
   } finally {
     globalThis.window = originalWindow;
-    globalThis.localStorage = originalLocalStorage;
+    globalThis.localStorage = originalStorage;
   }
 });
 

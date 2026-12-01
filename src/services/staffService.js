@@ -1,3 +1,4 @@
+import { portalFetch } from './sessionTransport.js';
 import { supabase } from '../lib/supabase.js';
 
 export const staffService = {
@@ -7,7 +8,7 @@ export const staffService = {
   async getAllStaff() {
     // 1. Try secure admin API endpoint
     try {
-      const res = await fetch('/api/auth/admin-staff', {
+      const res = await portalFetch('/api/auth/admin-staff', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -106,7 +107,7 @@ export const staffService = {
 
     // 1. Try /api/auth/admin-staff
     try {
-      const res = await fetch('/api/auth/admin-staff', {
+      const res = await portalFetch('/api/auth/admin-staff', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -125,7 +126,7 @@ export const staffService = {
 
     // 2. Try manage-credentials endpoint
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -175,7 +176,7 @@ export const staffService = {
 
     // 1. Try /api/auth/admin-staff
     try {
-      const res = await fetch('/api/auth/admin-staff', {
+      const res = await portalFetch('/api/auth/admin-staff', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -194,7 +195,7 @@ export const staffService = {
 
     // 2. Try manage-credentials endpoint
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -231,7 +232,7 @@ export const staffService = {
 
     // 1. Try /api/auth/admin-staff
     try {
-      const res = await fetch('/api/auth/admin-staff', {
+      const res = await portalFetch('/api/auth/admin-staff', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -248,7 +249,7 @@ export const staffService = {
 
     // 2. Try manage-credentials
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -276,7 +277,7 @@ export const staffService = {
 
     // 1. Try /api/auth/admin-staff
     try {
-      const res = await fetch('/api/auth/admin-staff', {
+      const res = await portalFetch('/api/auth/admin-staff', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -293,7 +294,7 @@ export const staffService = {
 
     // 2. Try manage-credentials
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

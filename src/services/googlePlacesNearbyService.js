@@ -1,3 +1,4 @@
+import { portalFetch } from './sessionTransport.js';
 // Google Places API (New) Client Service
 // Manages API dispatching, race-condition safety, caching, and diagnostics.
 // All API keys are securely managed server-side (SEC-022).
@@ -89,7 +90,7 @@ export async function fetchGooglePlacesNearby({
   }
 
   try {
-    const res = await fetch('/api/places-nearby', {
+    const res = await portalFetch('/api/places-nearby', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

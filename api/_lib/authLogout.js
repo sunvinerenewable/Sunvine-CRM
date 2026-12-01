@@ -1,20 +1,9 @@
-import { createClearAuthCookieHeader, verifyJwt } from './jwt.js';
+import { createClearAuthCookieHeader, verifyJwt, extractAuthToken } from './jwt.js';
 import { redisSet } from './redis.js';
-
-function parseCookies(cookieHeader) {
-  const list = {};
-  if (!cookieHeader) return list;
-  cookieHeader.split(';').forEach(cookie => {
-    const parts = cookie.split('=');
-    list[parts.shift().trim()] = decodeURI(parts.join('='));
-  });
-  return list;
-}
 
 export default async function handler(req, res) {
   try {
-    const cookies = parseCookies(req.headers.cookie);
-    const token = cookies.sunvine_auth_token || req.headers.authorization?.replace(/^Bearer\s+/i, '');
+    const token = extractAuthToken(req);
 
     if (token) {
       const decoded = verifyJwt(token);

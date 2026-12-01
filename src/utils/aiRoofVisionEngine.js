@@ -1,3 +1,4 @@
+import { portalFetch } from '../services/sessionTransport.js';
 /**
  * AI Roof Vision Engine — client side
  *
@@ -19,7 +20,7 @@ export async function analyzeRoofImage(dataUrl, params = {}) {
     throw new Error('Image is too large (max ~8 MB). Please compress or crop the image.');
   }
 
-  const res = await fetch('/api/ai-analyze', {
+  const res = await portalFetch('/api/ai-analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',   // sends JWT HTTP-only cookie for auth

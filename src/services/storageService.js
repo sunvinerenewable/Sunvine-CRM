@@ -1,3 +1,4 @@
+import { portalFetch } from './sessionTransport.js';
 import { supabase } from '../lib/supabase';
 import { getDocumentTypeSlug, getCanonicalR2Key } from '../utils/documentStorageConfig';
 
@@ -53,7 +54,7 @@ export const storageService = {
     const previousFilePath = oldPath || oldDoc?.path || oldDoc?.url;
 
     try {
-      const response = await fetch('/api/storage-presign', {
+      const response = await portalFetch('/api/storage-presign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -214,7 +215,7 @@ export const storageService = {
     const paths = Array.isArray(filePathOrUrl) ? filePathOrUrl : [filePathOrUrl];
 
     try {
-      const response = await fetch('/api/storage-delete', {
+      const response = await portalFetch('/api/storage-delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

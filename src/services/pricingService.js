@@ -1,8 +1,9 @@
+import { portalFetch } from './sessionTransport.js';
 import { supabase } from '../lib/supabase.js';
 
 async function invalidateCatalogCache(keys) {
   try {
-    await fetch('/api/catalog', {
+    await portalFetch('/api/catalog', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -18,7 +19,7 @@ export const pricingService = {
   async getPricingPresets() {
     // 1. Fast Cache-Aside via serverless /api/catalog or /api/auth/admin-pricing
     try {
-      const res = await fetch('/api/catalog?type=presets');
+      const res = await portalFetch('/api/catalog?type=presets');
       if (res.ok) {
         const json = await res.json();
         if (json?.presets) {
@@ -29,7 +30,7 @@ export const pricingService = {
 
     // 2. Try admin pricing endpoint
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -70,7 +71,7 @@ export const pricingService = {
     if (!presets) return { success: false, error: 'Presets required' };
 
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -107,7 +108,7 @@ export const pricingService = {
   // ==========================================
   async getBosMatrix() {
     try {
-      const res = await fetch('/api/catalog?type=bos');
+      const res = await portalFetch('/api/catalog?type=bos');
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json?.bosMatrix) && json.bosMatrix.length > 0) {
@@ -151,7 +152,7 @@ export const pricingService = {
     }
 
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -178,7 +179,7 @@ export const pricingService = {
 
   async deleteBosSlab(capacityKwOrId) {
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -202,7 +203,7 @@ export const pricingService = {
   // ==========================================
   async getInverterBenchmarks() {
     try {
-      const res = await fetch('/api/catalog?type=inverters');
+      const res = await portalFetch('/api/catalog?type=inverters');
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json?.inverterBenchmarks) && json.inverterBenchmarks.length > 0) {
@@ -245,7 +246,7 @@ export const pricingService = {
     }
 
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -268,7 +269,7 @@ export const pricingService = {
 
   async deleteInverterBenchmark(idOrCapacity) {
     try {
-      await fetch('/api/auth/admin-pricing', {
+      await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -285,7 +286,7 @@ export const pricingService = {
   // ==========================================
   async getBomCatalog() {
     try {
-      const res = await fetch('/api/catalog?type=bom');
+      const res = await portalFetch('/api/catalog?type=bom');
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json?.bomItems) && json.bomItems.length > 0) {
@@ -331,7 +332,7 @@ export const pricingService = {
     }
 
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -357,7 +358,7 @@ export const pricingService = {
   // ==========================================
   async getTierMargins() {
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -397,7 +398,7 @@ export const pricingService = {
     if (!tiers || typeof tiers !== 'object') return { success: false, error: 'Tiers required' };
 
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -462,7 +463,7 @@ export const pricingService = {
 
       // 1. Try server-side API handler
       try {
-        const res = await fetch('/api/auth/admin-dealers', {
+        const res = await portalFetch('/api/auth/admin-dealers', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -544,7 +545,7 @@ export const pricingService = {
   async saveKitPreset(newKit) {
     if (!newKit || !newKit.id) return { success: false, error: 'Kit required' };
     try {
-      const res = await fetch('/api/auth/admin-settings', {
+      const res = await portalFetch('/api/auth/admin-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -568,7 +569,7 @@ export const pricingService = {
   async deleteKitPreset(kitId) {
     if (!kitId) return { success: false };
     try {
-      await fetch('/api/auth/admin-settings', {
+      await portalFetch('/api/auth/admin-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

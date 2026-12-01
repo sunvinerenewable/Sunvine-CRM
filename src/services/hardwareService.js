@@ -1,8 +1,9 @@
+import { portalFetch } from './sessionTransport.js';
 import { supabase } from '../lib/supabase.js';
 
 async function invalidateCatalogCache(keys) {
   try {
-    await fetch('/api/catalog', {
+    await portalFetch('/api/catalog', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -35,7 +36,7 @@ export const hardwareService = {
   async getAllModules() {
     // 1. Try server API / catalog
     try {
-      const res = await fetch('/api/catalog?type=hardware');
+      const res = await portalFetch('/api/catalog?type=hardware');
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json?.modules) && json.modules.length > 0) {
@@ -46,7 +47,7 @@ export const hardwareService = {
 
     // 2. Try admin hardware endpoint
     try {
-      const res = await fetch('/api/auth/admin-hardware', {
+      const res = await portalFetch('/api/auth/admin-hardware', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -115,7 +116,7 @@ export const hardwareService = {
     };
 
     try {
-      const res = await fetch('/api/auth/admin-hardware', {
+      const res = await portalFetch('/api/auth/admin-hardware', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -143,7 +144,7 @@ export const hardwareService = {
    */
   async archiveModule(moduleId, isArchived) {
     try {
-      const res = await fetch('/api/auth/admin-hardware', {
+      const res = await portalFetch('/api/auth/admin-hardware', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -171,7 +172,7 @@ export const hardwareService = {
    */
   async deleteModule(moduleId) {
     try {
-      const res = await fetch('/api/auth/admin-hardware', {
+      const res = await portalFetch('/api/auth/admin-hardware', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -197,7 +198,7 @@ export const hardwareService = {
   async bulkUpdateModulePrices(bulkRatesMap) {
     try {
       for (const [id, rate] of Object.entries(bulkRatesMap)) {
-        await fetch('/api/auth/admin-hardware', {
+        await portalFetch('/api/auth/admin-hardware', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -228,7 +229,7 @@ export const hardwareService = {
       let count = 0;
       for (let i = 0; i < modules.length; i++) {
         const mod = modules[i];
-        const res = await fetch('/api/auth/admin-hardware', {
+        const res = await portalFetch('/api/auth/admin-hardware', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -265,7 +266,7 @@ export const hardwareService = {
    */
   async getAllInverters() {
     try {
-      const res = await fetch('/api/catalog?type=inverters');
+      const res = await portalFetch('/api/catalog?type=inverters');
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json?.inverters) && json.inverters.length > 0) {
@@ -275,7 +276,7 @@ export const hardwareService = {
     } catch (_) {}
 
     try {
-      const res = await fetch('/api/auth/admin-hardware', {
+      const res = await portalFetch('/api/auth/admin-hardware', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -348,7 +349,7 @@ export const hardwareService = {
     };
 
     try {
-      const res = await fetch('/api/auth/admin-hardware', {
+      const res = await portalFetch('/api/auth/admin-hardware', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -376,7 +377,7 @@ export const hardwareService = {
    */
   async archiveInverter(inverterId, isArchived) {
     try {
-      const res = await fetch('/api/auth/admin-hardware', {
+      const res = await portalFetch('/api/auth/admin-hardware', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -404,7 +405,7 @@ export const hardwareService = {
    */
   async deleteInverter(inverterId) {
     try {
-      const res = await fetch('/api/auth/admin-hardware', {
+      const res = await portalFetch('/api/auth/admin-hardware', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -512,7 +513,7 @@ export const hardwareService = {
     };
 
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -549,7 +550,7 @@ export const hardwareService = {
   async deleteBomItem(itemId) {
     if (!itemId) return { success: false, error: 'Item ID is required' };
     try {
-      const res = await fetch('/api/auth/admin-pricing', {
+      const res = await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -573,7 +574,7 @@ export const hardwareService = {
   async archiveBomItem(itemId, isArchived) {
     if (!itemId) return { success: false, error: 'Item ID is required' };
     try {
-      await fetch('/api/auth/admin-pricing', {
+      await portalFetch('/api/auth/admin-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -596,7 +597,7 @@ export const hardwareService = {
   async bulkUpdateBomRates(ratesMap) {
     try {
       for (const [id, rate] of Object.entries(ratesMap)) {
-        await fetch('/api/auth/admin-pricing', {
+        await portalFetch('/api/auth/admin-pricing', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -628,7 +629,7 @@ export const hardwareService = {
           ? Number(it.defaultRate)
           : (it.rate !== undefined && it.rate !== null && !isNaN(Number(it.rate)) ? Number(it.rate) : 100);
 
-        await fetch('/api/auth/admin-pricing', {
+        await portalFetch('/api/auth/admin-pricing', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',

@@ -1,9 +1,10 @@
+import { portalFetch } from './sessionTransport.js';
 import { supabase } from '../lib/supabase.js';
 import bcrypt from 'bcryptjs';
 
 async function invalidateCatalogCache(keys) {
   try {
-    await fetch('/api/catalog', {
+    await portalFetch('/api/catalog', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -19,7 +20,7 @@ export const dealerService = {
   async getAllDealers() {
     // 1. Try secure admin API endpoint
     try {
-      const res = await fetch('/api/auth/admin-dealers', {
+      const res = await portalFetch('/api/auth/admin-dealers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -167,7 +168,7 @@ export const dealerService = {
 
     // 1. Try /api/auth/admin-dealers
     try {
-      const res = await fetch('/api/auth/admin-dealers', {
+      const res = await portalFetch('/api/auth/admin-dealers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -191,7 +192,7 @@ export const dealerService = {
 
     // 2. Try manage-credentials endpoint as fallback
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -330,7 +331,7 @@ export const dealerService = {
 
     if (fields.password || fields.accessCode || fields.mobile || fields.mobileNumber || fields.email !== undefined || fields.assignedStaffId || fields.category !== undefined) {
       try {
-        await fetch('/api/auth/manage-credentials', {
+        await portalFetch('/api/auth/manage-credentials', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -355,7 +356,7 @@ export const dealerService = {
 
     // 1. Try /api/auth/admin-dealers
     try {
-      const res = await fetch('/api/auth/admin-dealers', {
+      const res = await portalFetch('/api/auth/admin-dealers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -375,7 +376,7 @@ export const dealerService = {
 
     // 2. Try manage-credentials endpoint
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -414,7 +415,7 @@ export const dealerService = {
 
     // 1. Try /api/auth/admin-dealers
     try {
-      const res = await fetch('/api/auth/admin-dealers', {
+      const res = await portalFetch('/api/auth/admin-dealers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -434,7 +435,7 @@ export const dealerService = {
 
     // 2. Try manage-credentials endpoint
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

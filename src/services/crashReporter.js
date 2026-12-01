@@ -60,14 +60,14 @@ async function fetchClientGeo() {
  */
 function getCleanUserContext() {
   try {
-    const role = localStorage.getItem('sunvine_role');
+    const role = sessionStorage.getItem('sunvine_role');
     const path = typeof window !== 'undefined' ? window.location.pathname : '';
 
     // 1. Check Admin Desk
     if (role === 'admin' || path.startsWith('/admin')) {
       let adminEmail = 'admin@sunvinesolar.com';
       try {
-        const adminSession = localStorage.getItem('sunvine_admin_session');
+        const adminSession = sessionStorage.getItem('sunvine_admin_session');
         if (adminSession && adminSession.startsWith('{')) {
           const parsed = JSON.parse(adminSession);
           if (parsed?.email) adminEmail = parsed.email;
@@ -83,9 +83,7 @@ function getCleanUserContext() {
     // 2. Check Staff Desk
     if (role === 'staff' || path.startsWith('/staff')) {
       const staffStr =
-        localStorage.getItem('sunvine_current_staff') ||
-        sessionStorage.getItem('sunvine_current_staff') ||
-        localStorage.getItem('sunvine_staff_user');
+        sessionStorage.getItem('sunvine_current_staff');
       if (staffStr && staffStr !== 'null') {
         const s = JSON.parse(staffStr);
         if (s && typeof s === 'object') {
@@ -105,7 +103,6 @@ function getCleanUserContext() {
 
     // 3. Check Dealer Account
     const dealerStr =
-      localStorage.getItem('sunvine_current_dealer') ||
       sessionStorage.getItem('sunvine_current_dealer');
     if (dealerStr && dealerStr !== 'null') {
       const d = JSON.parse(dealerStr);

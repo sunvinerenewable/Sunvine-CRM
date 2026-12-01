@@ -47,7 +47,7 @@ const DocumentationHub = lazyWithRetry(() => import('./Shared/DocumentationHub')
 const ComingSoonPlaceholder = lazyWithRetry(() => import('./Shared/ComingSoonPlaceholder'));
 
 function PortalContent() {
-  const { isAuthenticated, authView, role, activeTab, setActiveTab, currentStaff, portalFeatures, customerFilesError, quotationsError, refreshCustomerFiles, refreshQuotations } = useApp();
+  const { isAuthenticated, isVerifyingSession, authView, role, activeTab, setActiveTab, currentStaff, portalFeatures, customerFilesError, quotationsError, refreshCustomerFiles, refreshQuotations } = useApp();
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -87,6 +87,8 @@ function PortalContent() {
   };
 
   // 1. Unauthenticated Gateway
+  if (isVerifyingSession) return <ViewSkeleton activeTab={activeTab} />;
+
   if (!isAuthenticated) {
     return (
       <>

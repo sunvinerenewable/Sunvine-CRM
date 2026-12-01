@@ -1,3 +1,4 @@
+import { portalFetch } from './sessionTransport.js';
 // Service for n8n Webhook & AI Agent Integration to fetch nearby Solar EPCs, Dealers, and Shops
 
 import { GUJARAT_CITIES_COORDS, calculateDistanceKm } from '../data/staffData';
@@ -718,7 +719,7 @@ export async function geocodeAreaOrLandmark(text) {
 // Scrape live solar companies & leads by calling /api/scrape-solar-leads
 export async function scrapeLiveSolarLeads({ location, keyword, lat, lon }) {
   try {
-    const res = await fetch('/api/scrape-solar-leads', {
+    const res = await portalFetch('/api/scrape-solar-leads', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -1,3 +1,4 @@
+import { portalFetch } from './sessionTransport.js';
 import { supabase } from '../lib/supabase.js';
 
 /**
@@ -11,7 +12,7 @@ export const adminAccountService = {
   async fetchAccounts() {
     // 1. Try secure server-side endpoint
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -92,7 +93,7 @@ export const adminAccountService = {
    */
   async createAdmin({ fullName, email, mobileNumber, role, password }) {
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -116,7 +117,7 @@ export const adminAccountService = {
    */
   async updateAdmin({ id, fullName, email, mobileNumber, role, password }) {
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -140,7 +141,7 @@ export const adminAccountService = {
    */
   async deleteAdmin(id) {
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -192,7 +193,7 @@ export const adminAccountService = {
 
     // 1. Try /api/auth/admin-dealers
     try {
-      const res = await fetch('/api/auth/admin-dealers', {
+      const res = await portalFetch('/api/auth/admin-dealers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -208,7 +209,7 @@ export const adminAccountService = {
 
     // 2. Try manage-credentials
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -263,7 +264,7 @@ export const adminAccountService = {
 
     // 1. Try /api/auth/admin-dealers
     try {
-      const res = await fetch('/api/auth/admin-dealers', {
+      const res = await portalFetch('/api/auth/admin-dealers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -279,7 +280,7 @@ export const adminAccountService = {
 
     // 2. Try manage-credentials
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -304,7 +305,7 @@ export const adminAccountService = {
   async deleteDealer(dealerCodeOrId) {
     // 1. Try /api/auth/admin-dealers
     try {
-      const res = await fetch('/api/auth/admin-dealers', {
+      const res = await portalFetch('/api/auth/admin-dealers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -318,7 +319,7 @@ export const adminAccountService = {
 
     // 2. Try manage-credentials
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -345,7 +346,7 @@ export const adminAccountService = {
 
     // 1. Try /api/auth/admin-staff
     try {
-      const res = await fetch('/api/auth/admin-staff', {
+      const res = await portalFetch('/api/auth/admin-staff', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -361,7 +362,7 @@ export const adminAccountService = {
 
     // 2. Try manage-credentials
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -388,7 +389,7 @@ export const adminAccountService = {
 
     // 1. Try /api/auth/admin-staff
     try {
-      const res = await fetch('/api/auth/admin-staff', {
+      const res = await portalFetch('/api/auth/admin-staff', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -404,7 +405,7 @@ export const adminAccountService = {
 
     // 2. Try manage-credentials
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -429,7 +430,7 @@ export const adminAccountService = {
   async deleteStaff(id) {
     // 1. Try /api/auth/admin-staff
     try {
-      const res = await fetch('/api/auth/admin-staff', {
+      const res = await portalFetch('/api/auth/admin-staff', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -443,7 +444,7 @@ export const adminAccountService = {
 
     // 2. Try manage-credentials
     try {
-      const res = await fetch('/api/auth/manage-credentials', {
+      const res = await portalFetch('/api/auth/manage-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
