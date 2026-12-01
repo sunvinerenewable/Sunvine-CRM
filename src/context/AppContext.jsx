@@ -2106,47 +2106,32 @@ export const AppProvider = ({ children }) => {
   };
 
   const updateFileStatus = async (fileId, nextStatus, notes = '') => {
-    let targetUpdatedFile = null;
-    setCustomerFiles(prev => prev.map(f => {
-      if (f.id !== fileId) return f;
-      const updatedTimeline = [
-        ...(f.timeline || []),
-        {
-          id: `TL-${Date.now()}`,
-          timestamp: new Date().toISOString(),
-          date: new Date().toISOString().split('T')[0],
-          stage: f.currentStage,
-          title: `Status changed to ${nextStatus}`,
-          status: nextStatus,
-          action: 'STATUS_CHANGE',
-          actor: role === 'admin' ? 'Admin Desk' : currentStaff?.name || 'Staff Representative',
-          notes: notes || `Status changed from ${f.status} to ${nextStatus}`
-        }
-      ];
-      targetUpdatedFile = {
-        ...f,
+    const file = customerFiles.find(item => item.id === fileId);
+    if (!file) throw new Error('Customer file no longer available.');
+    const timestamp = new Date().toISOString();
+    const updates = {
+      status: nextStatus,
+      timeline: [...(file.timeline || []), {
+        id: 'TL-' + Date.now(),
+        timestamp,
+        date: timestamp.split('T')[0],
+        stage: file.currentStage || file.stage,
+        title: 'Status changed to ' + nextStatus,
         status: nextStatus,
-        isCompleted: nextStatus === 'Subsidized' || nextStatus === 'Completed',
-        timeline: updatedTimeline
-      };
-      return targetUpdatedFile;
-    }));
-
-    if (targetUpdatedFile) {
-      try {
-        await customerFileService.updateCustomerFile(fileId, targetUpdatedFile);
-      } catch (e) {
-        console.warn('[AppContext] Failed to update file status in DB:', e);
-      }
-    }
-
+        action: 'STATUS_CHANGE',
+        actor: role === 'admin' ? 'Admin Desk' : currentStaff?.name || 'Staff Representative',
+        notes: notes || 'Status changed from ' + file.status + ' to ' + nextStatus
+      }]
+    };
+    const result = requireSaved(await customerFileService.updateCustomerFile(fileId, updates), 'Status update failed.');
+    fileRead.invalidate();
+    setCustomerFiles(prev => prev.map(item => item.id === fileId ? { ...item, ...updates, ...result.data } : item));
     logActivity({
-      action: 'UPDATE_FILE_STATUS',
-      module: 'CUSTOMER_FILE',
-      recordId: fileId,
-      details: `Status updated to ${nextStatus}`,
-      newValue: nextStatus
+      action: 'UPDATE_FILE_STATUS', module: 'CUSTOMER_FILE', recordId: fileId,
+      details: 'Status updated to ' + nextStatus, newValue: nextStatus
     });
+    broadcastDbEvent('SYNC_FILES');
+    return result;
   };
 
   const updateDealerProfile = async (updatedFields) => {

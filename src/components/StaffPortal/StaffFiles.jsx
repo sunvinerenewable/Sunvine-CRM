@@ -984,9 +984,14 @@ export default function StaffFiles() {
 
                       <select
                         value={file.status}
-                        onChange={(e) => {
-                          updateFileStatus(file.id, e.target.value);
-                          addToast(`Updated ${file.customerName} status to "${e.target.value}"`, 'success');
+                        onChange={async (e) => {
+                          const status = e.target.value;
+                          try {
+                            await updateFileStatus(file.id, status);
+                            addToast('Customer file status updated', 'success');
+                          } catch (err) {
+                            addToast(err.message || 'Status update failed', 'error');
+                          }
                         }}
                         className="px-2 py-1.5 rounded-lg border border-surface-container-high bg-surface-container-lowest text-xs font-bold text-on-surface focus:outline-none focus:border-primary cursor-pointer"
                       >

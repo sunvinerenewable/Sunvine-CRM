@@ -370,7 +370,13 @@ export default function StaffDashboard() {
                   <div className="flex items-center gap-2 shrink-0">
                     <select
                       value={file.status}
-                      onChange={(e) => updateFileStatus(file.id, e.target.value)}
+                      onChange={async (e) => {
+                        try {
+                          await updateFileStatus(file.id, e.target.value);
+                        } catch (err) {
+                          addToast(err.message || 'Status update failed', 'error');
+                        }
+                      }}
                       className="px-3 py-1.5 rounded-lg border border-surface-container-high bg-surface-container-lowest text-xs font-semibold text-on-surface focus:outline-none focus:border-primary cursor-pointer"
                     >
                       <option value="Sourced">1. Sourced</option>

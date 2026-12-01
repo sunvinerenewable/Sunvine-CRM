@@ -388,7 +388,13 @@ export default function VerificationDesk() {
 
                     <select
                       value={file.status}
-                      onChange={(e) => updateFileStatus(file.id, e.target.value)}
+                      onChange={async (e) => {
+                        try {
+                          await updateFileStatus(file.id, e.target.value);
+                        } catch (err) {
+                          addToast(err.message || 'Status update failed', 'error');
+                        }
+                      }}
                       className="px-2.5 py-1.5 rounded-lg border border-surface-container-high bg-surface-container-lowest text-xs font-semibold text-on-surface outline-none cursor-pointer"
                     >
                       <option value="Sourced">Sourced</option>
