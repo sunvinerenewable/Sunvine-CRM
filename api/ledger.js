@@ -1,3 +1,5 @@
+import { getDbPool, query as queryDatabase } from './_lib/db.js';
+import { collectPages } from '../src/shared/collectPages.js';
 import { createClient } from '@supabase/supabase-js';
 import { verifyJwt, extractAuthToken } from './_lib/jwt.js';
 import { getClientIp, checkRateLimit } from './_lib/rateLimiter.js';
@@ -44,28 +46,55 @@ export default async function handler(req, res) {
       // If dealer is requesting, strictly scope to their own ID
       if (role === 'dealer') {
         targetDealerId = authDealerId || authUserId;
+        if (!targetDealerId || targetDealerId === "all") return res.status(403).json({ error: "Dealer identity required." });
       }
 
-      let query = db
-        .from('dealer_ledger_entries')
-        .select('*')
-        .order('entry_date', { ascending: true })
-        .order('created_at', { ascending: true });
-
-      if (targetDealerId && targetDealerId !== 'all') {
-        query = query.eq('dealer_id', targetDealerId);
+      // PostgreSQL calculates the complete ledger from a single statement snapshot.
+      if (getDbPool()) {
+        const scope = targetDealerId && targetDealerId !== 'all' ? targetDealerId : null;
+        const result = await queryDatabase(`
+          with scoped as (
+            select * from public.dealer_ledger_entries where ($1::uuid is null or dealer_id = $1::uuid)
+          )
+          select scoped.*,
+            sum(case when entry_type = 'DEBIT' then amount else -amount end)
+              over (partition by dealer_id order by entry_date, created_at, id rows unbounded preceding)::float8 as running_balance,
+            sum(case when entry_type = 'DEBIT' then amount else 0 end) over ()::float8 as "totalDebit",
+            sum(case when entry_type = 'CREDIT' then amount else 0 end) over ()::float8 as "totalCredit"
+          from scoped order by entry_date desc, created_at desc, id desc
+        `, [scope]);
+        const first = result.rows[0];
+        const totalDebit = first?.totalDebit ?? 0;
+        const totalCredit = first?.totalCredit ?? 0;
+        return res.status(200).json({
+          success: true,
+          entries: result.rows.map(({ totalDebit, totalCredit, ...entry }) => entry),
+          summary: { totalDebit, totalCredit, netBalance: Math.round((totalDebit - totalCredit) * 100) / 100, totalEntries: result.rows.length }
+        });
       }
 
-      const { data, error } = await query;
-      if (error) return res.status(500).json({ error: error.message });
+      const data = await collectPages(async (offset, limit) => {
+        let query = db.from('dealer_ledger_entries')
+          .select('*', { count: 'exact' })
+          .order('entry_date', { ascending: true })
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true });
+        if (targetDealerId && targetDealerId !== 'all') {
+          query = query.eq('dealer_id', targetDealerId);
+        }
+        const { data: items, count, error } = await query.range(offset, offset + limit - 1);
+        if (error) throw error;
+        return { items, total: count };
+      }, 500);
 
       // Compute running balance & summary
-      let runningBalance = 0; // Positive = Dealer owes Sunvine (Debit), Negative = Sunvine owes Dealer (Credit)
+      const balances = new Map();
       let totalDebit = 0;
       let totalCredit = 0;
 
       const entriesWithBalance = (data || []).map(entry => {
         const amt = Number(entry.amount) || 0;
+        let runningBalance = balances.get(entry.dealer_id) || 0;
         if (entry.entry_type === 'DEBIT') {
           runningBalance += amt;
           totalDebit += amt;

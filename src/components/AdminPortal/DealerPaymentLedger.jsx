@@ -1,3 +1,4 @@
+import ListPagination, { useListPage } from '../Shared/ListPagination.jsx';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ledgerService } from '../../services/ledgerService';
@@ -182,8 +183,11 @@ export default function DealerPaymentLedger({ preselectedDealerId = null, isDeal
     }
   };
 
+  const listPage = useListPage(filteredEntries, JSON.stringify([selectedDealerId,searchTerm,categoryFilter,typeFilter]));
+
   return (
     <div className="flex flex-col gap-6 w-full max-w-7xl mx-auto pb-20">
+      <ListPagination pagination={listPage} />
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -411,7 +415,7 @@ export default function DealerPaymentLedger({ preselectedDealerId = null, isDeal
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800 text-slate-200">
-                {filteredEntries.map((e) => {
+                {listPage.items.map((e) => {
                   const isDebit = e.entry_type === 'DEBIT';
                   const bal = Number(e.running_balance) || 0;
                   return (

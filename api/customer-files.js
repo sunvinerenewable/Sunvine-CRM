@@ -249,6 +249,7 @@ export default async function handler(req, res, injectedDb = null) {
 
       queryBuilder = queryBuilder
         .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
         .range(offset, offset + limit - 1);
 
       const { data: rows, count, error } = await queryBuilder;
@@ -262,7 +263,7 @@ export default async function handler(req, res, injectedDb = null) {
       return res.status(200).json({
         success: true,
         data: formatted,
-        total: count !== null && count !== undefined ? count : formatted.length,
+        total: count,
         limit,
         offset
       });

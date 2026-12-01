@@ -1,3 +1,4 @@
+import ListPagination, { useListPage } from '../Shared/ListPagination.jsx';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../Shared/Toast';
@@ -443,17 +444,12 @@ export default function MyApplications() {
   };
 
   // Quick stage advance
-  const handleSaveQuickStage = (e) => {
+  const handleSaveQuickStage = async (e) => {
     e.preventDefault();
     if (!quickStageFile || !quickStageVal) return;
-    if (updateCustomerFile) {
-      updateCustomerFile(quickStageFile.id, {
-        currentStage: quickStageVal,
-        updatedDate: new Date().toISOString().split('T')[0]
-      });
-    }
+    try {
     if (addCustomerFileTimelineEvent) {
-      addCustomerFileTimelineEvent(quickStageFile.id, {
+      await addCustomerFileTimelineEvent(quickStageFile.id, {
         stage: quickStageVal,
         date: new Date().toISOString().split('T')[0],
         actor: currentDealer?.name || 'Dealer Partner',
@@ -463,6 +459,7 @@ export default function MyApplications() {
     setQuickStageFile(null);
     setQuickStageVal('');
     setQuickStageNotes('');
+    } catch (err) { addToast(err.message || 'Stage update failed', 'error'); }
   };
 
   // Create New Customer Application (Direct Dealer Registration)
@@ -574,8 +571,11 @@ export default function MyApplications() {
     return list.filter(d => (d.categories || []).includes(cat));
   };
 
+  const listPage = useListPage(displayedFiles, JSON.stringify([searchQuery,selectedStage,selectedCategory,selectedDiscom]));
+
   return (
     <div className="flex flex-col w-full gap-6">
+      <ListPagination pagination={listPage} />
       {/* 1. HEADER & BREADCRUMBS */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-surface-container-lowest p-6 rounded-2xl shadow-xs border border-surface-container-high">
         <div className="flex flex-col gap-2 max-w-4xl">
@@ -802,7 +802,7 @@ export default function MyApplications() {
       ) : viewMode === 'cards' ? (
         /* CARDS VIEW */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {displayedFiles.map(file => {
+          {listPage.items.map(file => {
             const reqDocs = getRequiredDocsForFile(file);
             const uploadedCount = reqDocs.filter(d => file.documents && file.documents[d.key]?.uploaded).length;
             const mandatoryMissing = reqDocs.some(d => {
@@ -984,7 +984,7 @@ export default function MyApplications() {
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container/60">
-              {displayedFiles.map(file => {
+              {listPage.items.map(file => {
                 const reqDocs = getRequiredDocsForFile(file);
                 const uploadedCount = reqDocs.filter(d => file.documents && file.documents[d.key]?.uploaded).length;
                 const mandatoryMissing = reqDocs.some(d => {

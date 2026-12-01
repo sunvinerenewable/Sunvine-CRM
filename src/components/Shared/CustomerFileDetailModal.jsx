@@ -79,7 +79,7 @@ export default function CustomerFileDetailModal({ file, onClose }) {
     'Cancelled'
   ];
 
-  const handleAddMilestone = (e) => {
+  const handleAddMilestone = async (e) => {
     e.preventDefault();
     if (!timelineNotes.trim() && !newStage) {
       addToast('Please enter notes or update stage', 'error');
@@ -90,7 +90,8 @@ export default function CustomerFileDetailModal({ file, onClose }) {
     const actorName = role === 'admin' ? 'Super Admin Desk' : currentStaff?.name || 'Staff Executive';
     const isCompleted = newStatus === 'Completed' || newStatus === 'Subsidized' || newStage === 'HANDOVER_COMPLETED';
 
-    addCustomerFileTimelineEvent(file.id, {
+    try {
+    await addCustomerFileTimelineEvent(file.id, {
       stage: newStage,
       status: newStatus,
       title: `Stage: ${stages.find(s => s.id === newStage)?.label || newStage}`,
@@ -101,8 +102,9 @@ export default function CustomerFileDetailModal({ file, onClose }) {
     });
 
     setTimelineNotes('');
-    setIsSubmitting(false);
     addToast('Timeline milestone recorded successfully', 'success');
+    } catch (err) { addToast(err.message || 'Timeline update failed', 'error'); }
+    finally { setIsSubmitting(false); }
   };
 
   const timeline = file.timeline || [];

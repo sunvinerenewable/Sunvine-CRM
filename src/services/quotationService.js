@@ -1,3 +1,4 @@
+import { fetchAllPages } from './fetchAllPages.js';
 /**
  * Enterprise Quotation Service
  * 
@@ -115,56 +116,8 @@ export const quotationService = {
    * Fetch all quotations (scoped by role via server API)
    */
   async getAllQuotations(limit = 100) {
-    const token = typeof window !== 'undefined'
-      ? (sessionStorage.getItem('sunvine_session_token') || localStorage.getItem('sunvine_session_token'))
-      : null;
-    const currentRole = typeof window !== 'undefined'
-      ? (sessionStorage.getItem('sunvine_session_role') || sessionStorage.getItem('sunvine_role') || localStorage.getItem('sunvine_role'))
-      : null;
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-    // 1. Try secure API gateway
-    try {
-      const res = await fetch(`/api/quotations?action=list&limit=${limit}`, {
-        headers,
-        credentials: 'include'
-      });
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        if (data?.success && Array.isArray(data.quotations) && data.quotations.length > 0) {
-          return data.quotations.map(normalizeQuotationRow).filter(Boolean);
-        }
-      }
-    } catch (err) {
-      console.warn('[quotationService] API fetch notice, checking database direct:', err?.message || err);
-    }
-
-    // 2. Direct database query fallback (Rule 1: Direct Database First)
-    try {
-      let query = supabase
-        .from('quotations')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(limit);
-
-      if (currentRole === 'dealer') {
-        const currentDealerId = typeof window !== 'undefined'
-          ? (sessionStorage.getItem('sunvine_dealer_id') || localStorage.getItem('sunvine_dealer_id'))
-          : null;
-        if (currentDealerId) {
-          query = query.or(`dealer_id.eq.${currentDealerId},dealer_code.eq.${currentDealerId}`);
-        }
-      }
-
-      const { data: dbData, error: dbErr } = await query;
-      if (!dbErr && Array.isArray(dbData) && dbData.length > 0) {
-        return dbData.map(normalizeQuotationRow).filter(Boolean);
-      }
-    } catch (dbErr) {
-      console.error('[quotationService] Supabase direct error:', dbErr?.message || dbErr);
-    }
-
-    return [];
+    const rows = await fetchAllPages('/api/quotations?action=list', 'quotations', Math.min(100, Math.max(1, limit)));
+    return rows.map(normalizeQuotationRow).filter(Boolean);
   },
 
   /**

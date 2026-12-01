@@ -47,7 +47,7 @@ const DocumentationHub = lazyWithRetry(() => import('./Shared/DocumentationHub')
 const ComingSoonPlaceholder = lazyWithRetry(() => import('./Shared/ComingSoonPlaceholder'));
 
 function PortalContent() {
-  const { isAuthenticated, authView, role, activeTab, setActiveTab, currentStaff, portalFeatures } = useApp();
+  const { isAuthenticated, authView, role, activeTab, setActiveTab, currentStaff, portalFeatures, customerFilesError, quotationsError, refreshCustomerFiles, refreshQuotations } = useApp();
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -273,6 +273,15 @@ function PortalContent() {
 
       {/* Main Content Area */}
       <main className={`md:pl-64 pt-16 pb-24 md:pb-8 transition-all w-full min-w-0 max-w-full ${activeTab === 'preview_quote' ? 'overflow-visible' : 'overflow-x-clip'}`}>
+        {(customerFilesError || quotationsError) && (
+          <div role="alert" className="mx-3 my-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+            <span>Some records could not be refreshed. Showing last loaded data.</span>
+            <button type="button" className="min-h-[44px] px-3 font-semibold cursor-pointer" onClick={() => {
+              if (customerFilesError) refreshCustomerFiles({ force: true });
+              if (quotationsError) refreshQuotations({ force: true });
+            }}>Retry</button>
+          </div>
+        )}
         {activeTab === 'preview_quote' ? (
           <Suspense fallback={<ViewSkeleton activeTab={activeTab} />}>
             <div className="w-full min-w-0">

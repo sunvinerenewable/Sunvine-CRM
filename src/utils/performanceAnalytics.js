@@ -58,7 +58,7 @@ export function calculateSingleStaffPerformance(staff, customerFiles = [], quota
 
   const conversionRate = myQuotations.length > 0
     ? Number(((convertedQuotes.length / myQuotations.length) * 100).toFixed(1))
-    : (myFiles.length > 0 ? 66.7 : 0);
+    : 0;
 
   const completionRate = myFiles.length > 0
     ? Number(((completedFiles.length / myFiles.length) * 100).toFixed(1))
@@ -197,7 +197,7 @@ export function calculateSingleDealerPerformance(dealer, customerFiles = [], quo
 
   const conversionRate = myQuotes.length > 0
     ? Number(((convertedQuotes.length / myQuotes.length) * 100).toFixed(1))
-    : (myFiles.length > 0 ? 100 : 0);
+    : 0;
 
   const completionRate = myFiles.length > 0
     ? Number(((completedFiles.length / myFiles.length) * 100).toFixed(1))
@@ -380,19 +380,19 @@ export function calculateOverallBusinessMetrics(arg1 = [], arg2 = [], arg3 = [],
 
   const overallConversionRate = totalQuotations > 0
     ? Number(((convertedQuotations.length / totalQuotations) * 100).toFixed(1))
-    : (totalFiles > 0 ? 66.7 : 0);
+    : 0;
 
   const overallCompletionRate = totalFiles > 0
     ? Number(((completedFiles.length / totalFiles) * 100).toFixed(1))
     : 0;
 
   const totalFilesCapacityKw = Number(customerFiles.reduce((acc, f) => acc + (Number(f?.solarSystemKw || f?.capacityKw) || 0), 0).toFixed(1));
-  const totalQuotesCapacityKw = Number(quotations.reduce((acc, q) => acc + (Number(q?.systemCapacityKW || q?.capacityKW) || 3.3), 0).toFixed(1));
+  const totalQuotesCapacityKw = Number(quotations.reduce((acc, q) => acc + (Number(q?.systemCapacityKW || q?.capacityKW) || 0), 0).toFixed(1));
   const completedKw = Number(completedFiles.reduce((acc, f) => acc + (Number(f?.solarSystemKw || f?.capacityKw) || 0), 0).toFixed(1));
 
-  const totalContractValue = customerFiles.reduce((acc, f) => acc + (Number(f?.amount) || 240000), 0);
+  const totalContractValue = customerFiles.reduce((acc, f) => acc + (Number(f?.amount) || 0), 0);
   const totalSubsidyValue = customerFiles.reduce((acc, f) => acc + (Number(f?.subsidyAmount) || 0), 0);
-  const totalQuotedValue = quotations.reduce((acc, q) => acc + (Number(q?.grandTotalCustomer || q?.totalAmount) || 180000), 0);
+  const totalQuotedValue = quotations.reduce((acc, q) => acc + (Number(q?.grandTotalCustomer || q?.totalAmount) || 0), 0);
 
   // Bank Breakdown
   const bankBreakdown = {};

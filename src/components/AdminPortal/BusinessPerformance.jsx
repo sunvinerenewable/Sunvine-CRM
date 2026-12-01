@@ -1,4 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import { getSessionToken } from '../../services/authService.js';
+import ListPagination, { useListPage } from '../Shared/ListPagination.jsx';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   calculateStaffPerformance,
@@ -61,36 +63,7 @@ export default function BusinessPerformance() {
         return false;
       });
 
-      // Also synthesize won/booked quotations from this dealer that don't have explicit files yet
-      const wonQuotes = (quotations || []).filter(q => {
-        const isWon = (q.status || '').toLowerCase().includes('won') || (q.status || '').toLowerCase().includes('approved');
-        const qDId = String(q.dealerId || q.dealer_id || q.dealer_code || '').toLowerCase().trim();
-        const qDFirm = String(q.dealerName || q.dealer_name || '').toLowerCase().trim();
-        const isMatch = (currentDealerId && qDId === currentDealerId) || (currentDealerFirm && qDFirm && (qDFirm === currentDealerFirm || qDFirm.includes(currentDealerFirm)));
-        const alreadyHasFile = rawMatches.some(f => f.quotationId === q.id);
-        return isWon && isMatch && !alreadyHasFile;
-      });
-
-      const synthesized = wonQuotes.map(q => ({
-        id: `FIL-${q.id || Date.now()}`,
-        quotationId: q.id,
-        customerName: q.customerName || 'Solar Consumer',
-        phone: q.customerPhone || q.phone || 'N/A',
-        address: q.customerAddress || q.address || 'Gujarat',
-        city: q.city || 'Rajkot',
-        discom: q.discom || 'PGVCL',
-        consumerNo: q.consumerNo || 'PENDING',
-        solarSystemKw: Number(q.systemCapacityKW || 5),
-        dealerId: currentDealer?.id || 'DLR',
-        dealerName: currentDealer?.firmName || 'My Firm',
-        currentStage: (q.status || '').toLowerCase().includes('won') ? 'DISCOM_APPLICATION' : 'QUOTATION_ACCEPTED',
-        stage: (q.status || '').toLowerCase().includes('won') ? 'DISCOM_APPLICATION' : 'QUOTATION_ACCEPTED',
-        status: q.status || 'Active',
-        financeType: q.financeType || 'CASH',
-        amount: q.totalAmount || q.grandTotalCustomer || 0
-      }));
-
-      return [...rawMatches, ...synthesized];
+      return rawMatches;
     }
 
     if (isStaffRole) {
@@ -156,9 +129,31 @@ export default function BusinessPerformance() {
     return Array.isArray(res) ? res : [];
   }, [isolatedDealers, isolatedFiles, isolatedQuotations]);
 
+  const [serverTotals, setServerTotals] = useState(null);
+  const [totalsError, setTotalsError] = useState(false);
+  useEffect(() => {
+    setServerTotals(null);
+    setTotalsError(false);
+    if (!isAdminRole) return;
+    const controller = new AbortController();
+    const token = getSessionToken();
+    fetch('/api/quotations?action=business-totals', {
+      credentials: 'include',
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      signal: controller.signal
+    }).then(async response => {
+      if (!response.ok) throw new Error('Totals unavailable');
+      const data = await response.json();
+      if (!data.success || !data.totals) throw new Error('Totals unavailable');
+      if (!controller.signal.aborted) setServerTotals(data.totals);
+    }).catch(() => { if (!controller.signal.aborted) setTotalsError(true); });
+    return () => controller.abort();
+  }, [isAdminRole, quotations, customerFiles]);
+
   const overallMetrics = useMemo(() => {
-    return calculateOverallBusinessMetrics(isolatedQuotations, isolatedFiles, isolatedDealers, isolatedStaffList) || {};
-  }, [isolatedQuotations, isolatedFiles, isolatedDealers, isolatedStaffList]);
+    const metrics = calculateOverallBusinessMetrics(isolatedQuotations, isolatedFiles, isolatedDealers, isolatedStaffList) || {};
+    return isAdminRole && serverTotals ? { ...metrics, ...serverTotals } : metrics;
+  }, [isolatedQuotations, isolatedFiles, isolatedDealers, isolatedStaffList, isAdminRole, serverTotals]);
 
   // Filtered lists
   const filteredStaff = useMemo(() => {
@@ -174,13 +169,13 @@ export default function BusinessPerformance() {
 
   const filteredDealers = useMemo(() => {
     const list = Array.isArray(dealerMetrics) ? dealerMetrics : [];
-    if (!dealerSearch.trim()) return list.slice(0, 50);
+    if (!dealerSearch.trim()) return list;
     const term = dealerSearch.toLowerCase();
     return list.filter(d =>
       (d.firmName || '').toLowerCase().includes(term) ||
       (d.city || '').toLowerCase().includes(term) ||
       (d.assignedStaffName && d.assignedStaffName.toLowerCase().includes(term))
-    ).slice(0, 50);
+    );
   }, [dealerMetrics, dealerSearch]);
 
   const filteredProjects = useMemo(() => {
@@ -236,8 +231,17 @@ export default function BusinessPerformance() {
     ];
   }, [isDealerRole, isStaffRole, isolatedFiles.length, isolatedQuotations.length, isolatedDealers.length, staffMetrics.length, dealerMetrics.length]);
 
+  const pageProjects = useListPage(filteredProjects, projectSearch);
+  const pageQuotes = useListPage(filteredQuotes, quoteSearch);
+  const pageStaff = useListPage(filteredStaff, staffSearch);
+  const pageDealers = useListPage(filteredDealers, dealerSearch);
+
   return (
     <div className="flex flex-col w-full gap-6 max-w-7xl mx-auto text-on-surface">
+      {activeTab === 'projects' && <ListPagination pagination={pageProjects} />}
+      {activeTab === 'quotes' && <ListPagination pagination={pageQuotes} />}
+      {activeTab === 'staff' && <ListPagination pagination={pageStaff} />}
+      {activeTab === 'dealers' && <ListPagination pagination={pageDealers} />}
       {/* 1. Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-xs">
         <div>
@@ -302,6 +306,7 @@ export default function BusinessPerformance() {
       </div>
 
       {/* 2. Top Metric Cards */}
+      {isAdminRole && totalsError && <p role="status" className="text-sm text-secondary">Live summary unavailable. Showing loaded records.</p>}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         <div className="p-4 rounded-xl bg-surface-container-lowest border border-surface-container-high shadow-xs">
           <span className="text-[11px] font-medium text-secondary block">Total Quotations</span>
@@ -662,7 +667,7 @@ export default function BusinessPerformance() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/60">
-                {filteredProjects.map(f => (
+                {pageProjects.items.map(f => (
                   <tr key={f.id} className="hover:bg-surface-container-low/40 transition-colors">
                     <td className="py-3.5 px-3">
                       <div className="font-mono font-bold text-on-surface">{f.id}</div>
@@ -737,7 +742,7 @@ export default function BusinessPerformance() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/60">
-                {filteredQuotes.map(q => {
+                {pageQuotes.items.map(q => {
                   const amt = Number(q.total_amount || q.grandTotalCustomer || q.totalAmount || 0);
                   const sub = Number(q.subsidy_amount || q.subsidyAmount || (q.systemCapacityKW <= 2 ? 60000 : 78000));
                   const net = Math.max(0, amt - sub);
@@ -806,7 +811,7 @@ export default function BusinessPerformance() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/60">
-                {filteredStaff.map(s => (
+                {pageStaff.items.map(s => (
                   <tr key={s.id} className="hover:bg-surface-container-low/40 transition-colors">
                     <td className="py-3.5 px-3">
                       <div className="font-bold text-on-surface">{s.name}</div>
@@ -879,7 +884,7 @@ export default function BusinessPerformance() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/60">
-                {filteredDealers.map(d => (
+                {pageDealers.items.map(d => (
                   <tr key={d.id} className="hover:bg-surface-container-low/40 transition-colors">
                     <td className="py-3.5 px-3">
                       <div className="font-bold text-on-surface">{d.firmName}</div>

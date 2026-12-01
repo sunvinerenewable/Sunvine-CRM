@@ -405,18 +405,15 @@ test('BUG-01: Audit log entry inserted upon quotation status change', async () =
 
 test('BUG-04: Quotation list enforces pagination limit and offset', async () => {
   let appliedRange = null;
-  const mockDb = {
-    from: () => ({
-      select: () => ({
-        order: () => ({
-          range: (from, to) => {
-            appliedRange = { from, to };
-            return Promise.resolve({ data: [], error: null, count: 0 });
-          }
-        })
-      })
-    })
+  const builder = {
+    select: () => builder,
+    order: () => builder,
+    range: (from, to) => {
+      appliedRange = { from, to };
+      return Promise.resolve({ data: [], error: null, count: 0 });
+    }
   };
+  const mockDb = { from: () => builder };
 
   const mockReq = { query: { limit: '200', offset: '50' } }; // Requested limit 200 > max 100
   let responseBody = null;

@@ -1,3 +1,5 @@
+import { useToast } from '../Shared/Toast';
+import ListPagination, { useListPage } from '../Shared/ListPagination.jsx';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { openWhatsAppChat } from '../../utils/quotationShare';
@@ -5,6 +7,7 @@ import ViewModeToggle, { useTableViewMode } from '../Shared/ViewModeToggle';
 import ConvertQuotationModal from './ConvertQuotationModal';
 
 export default function MyQuotations() {
+  const { addToast } = useToast();
   const { 
     quotations, 
     currentDealer,
@@ -37,7 +40,8 @@ export default function MyQuotations() {
     setDeletingId(id);
     try {
       if (deleteQuotation) {
-        await deleteQuotation(id);
+        const result = await deleteQuotation(id);
+        if (!result?.success) addToast(result?.error || "Quotation deletion failed.", "error");
       }
     } finally {
       setDeletingId(null);
@@ -99,8 +103,11 @@ export default function MyQuotations() {
     return matchesSearch && matchesStatus;
   });
 
+  const listPage = useListPage(filteredQuotes, JSON.stringify([searchTerm,statusFilter]));
+
   return (
     <div className="flex flex-col w-full gap-space-lg pb-16">
+      <ListPagination pagination={listPage} />
       {/* Header & Title Section */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
         <div>
@@ -204,7 +211,7 @@ export default function MyQuotations() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {filteredQuotes.map((q, idx) => (
+            {listPage.items.map((q, idx) => (
               <div key={idx} className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between gap-3 border border-surface-container-high/60 hover:border-primary/40 transition-all">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -321,7 +328,7 @@ export default function MyQuotations() {
                   </td>
                 </tr>
               ) : (
-                filteredQuotes.map((q, idx) => (
+                listPage.items.map((q, idx) => (
                   <tr key={idx} className="bg-surface-container-lowest hover:bg-surface-container-low/80 transition-colors">
                     <td className="px-space-lg py-3.5">
                       <div className="flex flex-col">

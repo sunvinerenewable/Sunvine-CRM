@@ -46,7 +46,7 @@ export const staffService = {
 
       if (error) {
         console.warn('[staffService] Fetch staff warning:', error.message);
-        return [];
+        throw error;
       }
 
       if (Array.isArray(data)) {
@@ -70,9 +70,10 @@ export const staffService = {
       }
     } catch (err) {
       console.warn('[staffService] Error fetching staff:', err);
+      throw err;
     }
 
-    return [];
+    throw new Error('Invalid staff list response.');
   },
 
   /**

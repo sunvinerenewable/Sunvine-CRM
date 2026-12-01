@@ -1,3 +1,4 @@
+import ListPagination, { useListPage } from '../Shared/ListPagination.jsx';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../Shared/Toast';
@@ -347,7 +348,7 @@ export default function StaffFiles() {
           [docKey]: updatedSlot
         };
 
-        updateCustomerFile(fileId, { documents: updatedDocs });
+        await updateCustomerFile(fileId, { documents: updatedDocs });
 
         if (selectedFileForDocs && selectedFileForDocs.id === fileId) {
           setSelectedFileForDocs(prev => ({ ...prev, documents: updatedDocs }));
@@ -360,6 +361,8 @@ export default function StaffFiles() {
           'success'
         );
       }
+    } catch (err) {
+      addToast(err.message || 'Document save failed', 'error');
     } finally {
       hideLoader();
     }
@@ -401,7 +404,7 @@ export default function StaffFiles() {
         delete updatedDocs[docKey];
       }
 
-      updateCustomerFile(fileId, { documents: updatedDocs });
+      await updateCustomerFile(fileId, { documents: updatedDocs });
 
       if (selectedFileForDocs && selectedFileForDocs.id === fileId) {
         setSelectedFileForDocs(prev => ({ ...prev, documents: updatedDocs }));
@@ -479,7 +482,7 @@ export default function StaffFiles() {
         const updatedSlot = appendDocsToFileList(existingSlot, uploadedDocsList);
         const updatedDocs = { ...(selectedFileForDocs.documents || {}), [docKey]: updatedSlot };
 
-        updateCustomerFile(fileId, { documents: updatedDocs });
+        await updateCustomerFile(fileId, { documents: updatedDocs });
         setSelectedFileForDocs(prev => ({ ...prev, documents: updatedDocs }));
         setCameraTargetDoc(null);
         addToast(
@@ -499,8 +502,11 @@ export default function StaffFiles() {
     }
   };
 
+  const listPage = useListPage(filteredFiles, JSON.stringify([searchTerm,statusFilter,sourceFilter,financeFilter]));
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto font-sans">
+      <ListPagination pagination={listPage} />
       {/* Header with Quick "+ New Customer File" Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-container-high pb-4">
         <div>
@@ -659,7 +665,7 @@ export default function StaffFiles() {
         <CustomerCardSkeleton count={6} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredFiles.map((file) => {
+          {listPage.items.map((file) => {
             const docsCount = Object.values(file.documents || {}).filter((d) => d.uploaded).length;
             const statusColors = {
               'Sourced': 'bg-amber-100 text-amber-800 border-amber-200',

@@ -79,7 +79,7 @@ export default function VerificationDesk() {
     (f) => f.sourceType === 'DEALER' || f.source === 'DEALER'
   ).length;
 
-  const handleVerifyDocument = (fileId, docKey) => {
+  const handleVerifyDocument = async (fileId, docKey) => {
     const file = allFiles.find((f) => f.id === fileId);
     if (!file) return;
 
@@ -95,8 +95,9 @@ export default function VerificationDesk() {
       }
     };
 
-    updateCustomerFile(fileId, { documents: updatedDocs });
-    addCustomerFileTimelineEvent(fileId, {
+    try {
+    await addCustomerFileTimelineEvent(fileId, {
+      documents: updatedDocs,
       stage: file.currentStage || file.status,
       status: file.status,
       title: `Doc Verified: ${docKey.toUpperCase()}`,
@@ -107,18 +108,15 @@ export default function VerificationDesk() {
     });
 
     addToast(`Document "${docKey}" verified for ${file.customerName}`, 'success');
+    } catch (err) { addToast(err.message || 'Verification failed', 'error'); }
   };
 
-  const handleAdvanceStage = (fileId, nextStage, nextStatus) => {
+  const handleAdvanceStage = async (fileId, nextStage, nextStatus) => {
     const file = allFiles.find((f) => f.id === fileId);
     if (!file) return;
 
-    updateCustomerFile(fileId, {
-      currentStage: nextStage,
-      status: nextStatus
-    });
-
-    addCustomerFileTimelineEvent(fileId, {
+    try {
+    await addCustomerFileTimelineEvent(fileId, {
       stage: nextStage,
       status: nextStatus,
       title: `Pipeline Advanced to ${nextStatus}`,
@@ -129,6 +127,7 @@ export default function VerificationDesk() {
     });
 
     addToast(`File ${file.id} advanced to "${nextStatus}"!`, 'success');
+    } catch (err) { addToast(err.message || 'Stage update failed', 'error'); }
   };
 
   return (

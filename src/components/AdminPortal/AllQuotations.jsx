@@ -1,3 +1,4 @@
+import ListPagination, { useListPage } from '../Shared/ListPagination.jsx';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../Shared/Toast';
@@ -533,8 +534,11 @@ export default function AllQuotations() {
     return acc + Number(f.solarSystemKw || f.systemCapacityKW || 0);
   }, 0);
 
+  const listPage = useListPage(filteredApplications, JSON.stringify([appSearchTerm,appChannelFilter,appDealerFilter,appDiscomFilter,appStageFilter]));
+
   return (
     <div className="flex flex-col w-full pb-16">
+      {activeMainTab === 'applications' && <ListPagination pagination={listPage} />}
       {/* 1. Breadcrumbs & Page Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-surface-container-highest">
         <div>
@@ -1884,7 +1888,7 @@ export default function AllQuotations() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4E7EB]">
-                    {filteredApplications.map((app) => {
+                    {listPage.items.map((app) => {
                       const completion = getDocumentCompletion ? getDocumentCompletion(app) : { uploaded: 0, total: 6 };
                       const isDealer = String(app.sourceType || app.source || (app.dealerId ? 'DEALER' : 'STAFF')).toUpperCase().includes('DEALER');
                       const stageLabel = (app.stage || app.currentStage || 'DISCOM_APPLICATION').replace(/_/g, ' ');
@@ -2002,7 +2006,7 @@ export default function AllQuotations() {
           ) : (
             /* Applications Cards Grid */
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredApplications.map((app) => {
+              {listPage.items.map((app) => {
                 const completion = getDocumentCompletion ? getDocumentCompletion(app) : { uploaded: 0, total: 6 };
                 const isDealer = String(app.sourceType || app.source || (app.dealerId ? 'DEALER' : 'STAFF')).toUpperCase().includes('DEALER');
                 const stageLabel = (app.stage || app.currentStage || 'DISCOM_APPLICATION').replace(/_/g, ' ');

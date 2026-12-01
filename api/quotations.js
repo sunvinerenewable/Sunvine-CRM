@@ -1,3 +1,4 @@
+import { query as queryDatabase } from './_lib/db.js';
 import { handleResidentialPackage } from './_lib/residentialPackage.js';
 import { createClient } from '@supabase/supabase-js';
 import { applyCors } from './_lib/cors.js';
@@ -1224,6 +1225,7 @@ export async function handleList(req, res, jwt, db) {
 
   const { data, error, count } = await query
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(offset, offset + limit - 1);
 
   if (error) {
@@ -1369,6 +1371,42 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     const action = req.query?.action || 'list';
+    if (action === 'business-totals') {
+      if (jwt.role !== 'admin') return res.status(403).json({ error: 'Admin access required.' });
+      try {
+        const result = await queryDatabase(`
+          with files as (
+            select * from public.customer_files where is_deleted is not true
+          ), file_totals as (
+            select count(*)::int as "totalFiles",
+              coalesce(sum(solar_system_kw), 0)::float8 as "totalFilesCapacityKw",
+              count(*) filter (where status in ('Completed', 'Subsidized') or stage in ('Completed', 'HANDOVER_COMPLETED'))::int as "completedFiles",
+              count(*) filter (where upper(coalesce(finance_type, 'CASH')) = 'CASH')::int as "cashFilesCount",
+              count(*) filter (where upper(finance_type) = 'LOAN')::int as "loanFilesCount"
+            from files
+          ), quote_totals as (
+            select count(*)::int as "totalQuotations",
+              coalesce(sum(system_capacity_kw), 0)::float8 as "totalQuotesCapacityKw",
+              count(*) filter (where lower(coalesce(status,'')) like '%approved%'
+                or lower(coalesce(status,'')) like '%commission%'
+                or exists (select 1 from files f where f.quotation_id = quotations.id))::int as "convertedQuotations"
+            from public.quotations
+          )
+          select * from file_totals cross join quote_totals
+        `);
+        const totals = result.rows[0];
+        const percentage = (part, total) => total ? Number((100 * part / total).toFixed(1)) : 0;
+        return res.status(200).json({ success: true, totals: {
+          ...totals,
+          overallConversionRate: percentage(totals.convertedQuotations, totals.totalQuotations),
+          cashPercentage: percentage(totals.cashFilesCount, totals.totalFiles),
+          loanPercentage: percentage(totals.loanFilesCount, totals.totalFiles)
+        } });
+      } catch (err) {
+        console.error('[business-totals]', err.code || err.message);
+        return res.status(503).json({ error: 'Business totals unavailable.' });
+      }
+    }
     if (action === 'list') return handleList(req, res, jwt, db);
     if (action === 'get') return handleGet(req, res, jwt, db);
     return res.status(400).json({ error: 'Unknown action. Use list or get.' });

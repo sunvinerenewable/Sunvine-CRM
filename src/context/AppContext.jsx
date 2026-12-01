@@ -1,3 +1,4 @@
+import { createReadTracker, reconcileRows, requireSaved } from '../shared/recordSync.js';
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, startTransition } from 'react';
 import {
   DEFAULT_PRICING_MASTER,
@@ -581,6 +582,10 @@ export const AppProvider = ({ children }) => {
 
   const [isHardwareDbSyncing, setIsHardwareDbSyncing] = useState(true);
   const [customerFilesError, setCustomerFilesError] = useState(null);
+  const [quotationsError, setQuotationsError] = useState(null);
+  const fileRead = useRef(createReadTracker()).current;
+  const quoteRead = useRef(createReadTracker()).current;
+  const staffRead = useRef(createReadTracker()).current;
   const [isHardwareDbConnected, setIsHardwareDbConnected] = useState(true);
 
   // Dynamic Master Document Registry (Supabase Live DB Authority - No localStorage)
@@ -841,6 +846,9 @@ export const AppProvider = ({ children }) => {
 
   // Live Universal Database Hydration (Async startup from Supabase PostgreSQL with SWR Cache)
   const hydrateAllFromSupabase = useCallback(async () => {
+    const fileTicket = fileRead.begin();
+    const quoteTicket = quoteRead.begin();
+    const staffTicket = staffRead.begin();
     try {
       setIsHardwareDbSyncing(true);
       const [
@@ -869,7 +877,7 @@ export const AppProvider = ({ children }) => {
         pricingService.getTierMargins(),
         dealerService.getAllDealers(),
         quotationService.getAllQuotations(100),
-        customerFileService.getAllCustomerFiles({ throwOnError: false }),
+        customerFileService.getAllCustomerFiles(),
         staffService.getAllStaff(),
         systemSettingsService.getSystemSettings(),
         documentMasterService.fetchDocumentMaster(),
@@ -927,19 +935,22 @@ export const AppProvider = ({ children }) => {
         setDealers(attributed);
         cacheManager.set('dealers_list', attributed);
       }
-      if (dbQuotations.status === 'fulfilled' && Array.isArray(dbQuotations.value)) {
+      if (quoteRead.isCurrent(quoteTicket) && dbQuotations.status === 'fulfilled' && Array.isArray(dbQuotations.value)) {
         setQuotations(dbQuotations.value);
         cacheManager.set('quotations_feed', dbQuotations.value);
+        setQuotationsError(null);
+      } else if (quoteRead.isCurrent(quoteTicket) && dbQuotations.status === 'rejected') {
+        setQuotationsError(dbQuotations.reason?.message || 'Failed to load quotations');
       }
-      if (dbFiles.status === 'fulfilled' && Array.isArray(dbFiles.value)) {
+      if (fileRead.isCurrent(fileTicket) && dbFiles.status === 'fulfilled' && Array.isArray(dbFiles.value)) {
         const attributedFiles = ensureCustomerFileAttribution(dbFiles.value);
         setCustomerFiles(attributedFiles);
         cacheManager.set('customer_files', attributedFiles);
         setCustomerFilesError(null);
-      } else if (dbFiles.status === 'rejected') {
+      } else if (fileRead.isCurrent(fileTicket) && dbFiles.status === 'rejected') {
         setCustomerFilesError(dbFiles.reason?.message || 'Failed to load customer files');
       }
-      if (dbStaff.status === 'fulfilled' && Array.isArray(dbStaff.value)) {
+      if (staffRead.isCurrent(staffTicket) && dbStaff.status === 'fulfilled' && Array.isArray(dbStaff.value)) {
         setStaffList(dbStaff.value);
         setCurrentStaff(prev => {
           if (!prev?.id) return prev;
@@ -1017,10 +1028,17 @@ export const AppProvider = ({ children }) => {
 
   // Multi-Tab Focus & Periodic Auto-Sync (Instant update when user adds rows in Supabase Table Editor or other tabs)
   useEffect(() => {
+    let active = true;
+    let syncing = false;
     const syncFreshData = async (includeCatalog = false) => {
+      if (!isAuthenticated || syncing || !active) return;
+      syncing = true;
+      const fileTicket = fileRead.begin();
+      const quoteTicket = quoteRead.begin();
+      const staffTicket = includeCatalog ? staffRead.begin() : null;
       try {
         const fetchTasks = [
-          customerFileService.getAllCustomerFiles({ throwOnError: false }),
+          customerFileService.getAllCustomerFiles(),
           quotationService.getAllQuotations(100),
           auditLogService.getNotifications()
         ];
@@ -1041,28 +1059,25 @@ export const AppProvider = ({ children }) => {
         const quotes = results[1];
         const freshNotifs = results[2];
 
-        if (files.status === 'fulfilled' && Array.isArray(files.value) && files.value.length > 0) {
-          const attributed = ensureCustomerFileAttribution(files.value);
-          setCustomerFiles(prev => {
-            const prevIds = (prev || []).map(f => f.id).join(',');
-            const nextIds = attributed.map(f => f.id).join(',');
-            if (prevIds !== nextIds || (prev || []).length !== attributed.length) {
-              cacheManager.set('customer_files', attributed);
-              return attributed;
-            }
-            return prev;
-          });
+        if (!active) return;
+        if (fileRead.isCurrent(fileTicket)) {
+          if (files.status === 'fulfilled' && Array.isArray(files.value)) {
+            const attributed = ensureCustomerFileAttribution(files.value);
+            setCustomerFiles(prev => reconcileRows(prev, attributed));
+            cacheManager.set('customer_files', attributed);
+            setCustomerFilesError(null);
+          } else {
+            setCustomerFilesError(files.reason?.message || 'Failed to refresh customer files');
+          }
         }
-        if (quotes.status === 'fulfilled' && Array.isArray(quotes.value) && quotes.value.length > 0) {
-          setQuotations(prev => {
-            const prevIds = (prev || []).map(q => q.id).join(',');
-            const nextIds = quotes.value.map(q => q.id).join(',');
-            if (prevIds !== nextIds || (prev || []).length !== quotes.value.length) {
-              cacheManager.set('quotations_feed', quotes.value);
-              return quotes.value;
-            }
-            return prev;
-          });
+        if (quoteRead.isCurrent(quoteTicket)) {
+          if (quotes.status === 'fulfilled' && Array.isArray(quotes.value)) {
+            setQuotations(prev => reconcileRows(prev, quotes.value));
+            cacheManager.set('quotations_feed', quotes.value);
+            setQuotationsError(null);
+          } else {
+            setQuotationsError(quotes.reason?.message || 'Failed to refresh quotations');
+          }
         }
         if (freshNotifs.status === 'fulfilled' && Array.isArray(freshNotifs.value)) {
           setNotifications(freshNotifs.value);
@@ -1082,7 +1097,7 @@ export const AppProvider = ({ children }) => {
               setCategoryDocRules(docMaster.value.rules);
             }
           }
-          if (freshStaff?.status === 'fulfilled' && Array.isArray(freshStaff.value) && freshStaff.value.length > 0) {
+          if (staffRead.isCurrent(staffTicket) && freshStaff?.status === 'fulfilled' && Array.isArray(freshStaff.value)) {
             setStaffList(freshStaff.value);
           }
           if (freshDealers?.status === 'fulfilled' && Array.isArray(freshDealers.value) && freshDealers.value.length > 0) {
@@ -1121,7 +1136,9 @@ export const AppProvider = ({ children }) => {
           }
         }
       } catch (err) {
-        // silent background sync
+        console.warn("[AppContext] Background refresh failed:", err?.message);
+      } finally {
+        syncing = false;
       }
     };
 
@@ -1162,7 +1179,7 @@ export const AppProvider = ({ children }) => {
             const now = Date.now();
             if (now - lastSyncTime >= 3000) {
               lastSyncTime = now;
-              syncFreshData(msg?.data?.type === 'SYNC_ALL');
+              syncFreshData(['SYNC_ALL', 'SYNC_STAFF', 'SYNC_DEALERS'].includes(msg?.data?.type));
             }
           }
         };
@@ -1170,6 +1187,7 @@ export const AppProvider = ({ children }) => {
     } catch (_) {}
 
     return () => {
+      active = false;
       if (typeof window !== 'undefined') {
         window.removeEventListener('focus', throttledSync);
       }
@@ -1179,7 +1197,7 @@ export const AppProvider = ({ children }) => {
       clearInterval(intervalTimer);
       if (broadcastChannel) broadcastChannel.close();
     };
-  }, []);
+  }, [isAuthenticated, role]);
 
   // Concurrency guard and throttling to prevent overlapping in-flight network requests or loop triggers
   const isFetchingCustomerFilesRef = useRef(false);
@@ -1197,10 +1215,11 @@ export const AppProvider = ({ children }) => {
 
     lastCustomerFilesFetchTimeRef.current = now;
     isFetchingCustomerFilesRef.current = true;
+    const ticket = fileRead.begin();
 
     try {
-      const freshFiles = await customerFileService.getAllCustomerFiles({ throwOnError: false });
-      if (freshFiles && Array.isArray(freshFiles)) {
+      const freshFiles = await customerFileService.getAllCustomerFiles();
+      if (fileRead.isCurrent(ticket) && Array.isArray(freshFiles)) {
         const attributed = ensureCustomerFileAttribution(freshFiles);
         setCustomerFiles(attributed);
         cacheManager.set('customer_files', attributed);
@@ -1209,7 +1228,7 @@ export const AppProvider = ({ children }) => {
       }
     } catch (err) {
       console.warn('[AppContext] refreshCustomerFiles error:', err);
-      setCustomerFilesError(err?.message || 'Failed to load customer files');
+      if (fileRead.isCurrent(ticket)) setCustomerFilesError(err?.message || 'Failed to load customer files');
     } finally {
       isFetchingCustomerFilesRef.current = false;
     }
@@ -1230,16 +1249,19 @@ export const AppProvider = ({ children }) => {
 
     lastQuotationsFetchTimeRef.current = now;
     isFetchingQuotationsRef.current = true;
+    const ticket = quoteRead.begin();
 
     try {
       const freshQuotes = await quotationService.getAllQuotations(100);
-      if (freshQuotes && Array.isArray(freshQuotes)) {
+      if (quoteRead.isCurrent(ticket) && Array.isArray(freshQuotes)) {
         setQuotations(freshQuotes);
         cacheManager.set('quotations_feed', freshQuotes);
+        setQuotationsError(null);
         return freshQuotes;
       }
     } catch (err) {
       console.warn('[AppContext] refreshQuotations error:', err);
+      if (quoteRead.isCurrent(ticket)) setQuotationsError(err?.message || 'Failed to load quotations');
     } finally {
       isFetchingQuotationsRef.current = false;
     }
@@ -1260,10 +1282,11 @@ export const AppProvider = ({ children }) => {
 
     lastStaffFetchTimeRef.current = now;
     isFetchingStaffRef.current = true;
+    const ticket = staffRead.begin();
 
     try {
       const freshStaff = await staffService.getAllStaff();
-      if (freshStaff && Array.isArray(freshStaff)) {
+      if (staffRead.isCurrent(ticket) && Array.isArray(freshStaff)) {
         setStaffList(freshStaff);
         setCurrentStaff(prev => {
           if (!prev?.id) return prev;
@@ -1501,6 +1524,9 @@ export const AppProvider = ({ children }) => {
 
   // Auth Actions
   const login = (userRole, userProfile = null) => {
+    fileRead.invalidate();
+    quoteRead.invalidate();
+    staffRead.invalidate();
     startTransition(() => {
       setIsAuthenticated(true);
       setRole(userRole);
@@ -1531,6 +1557,9 @@ export const AppProvider = ({ children }) => {
   };
 
   const logout = () => {
+    fileRead.invalidate();
+    quoteRead.invalidate();
+    staffRead.invalidate();
     startTransition(() => {
       setIsAuthenticated(false);
       setCurrentUser(null);
@@ -1598,113 +1627,58 @@ export const AppProvider = ({ children }) => {
 
   // Staff and Customer File Actions
   const addStaff = async (newStaff) => {
-    // 1. Optimistically add to state (no localStorage — DB is source of truth)
-    setStaffList(prev => [newStaff, ...prev.filter(s => s.id !== newStaff.id)]);
-
-    try {
-      const res = await staffService.createStaff(newStaff);
-      if (res?.success) {
-        // Retrieve newly confirmed record from DB if available
-        const confirmedStaff = res.staff ? { ...newStaff, ...res.staff } : newStaff;
-        setStaffList(prev => [confirmedStaff, ...prev.filter(s => s.id !== newStaff.id && s.id !== confirmedStaff.id)]);
-      }
-      broadcastDbEvent('SYNC_STAFF');
-    } catch (e) {
-      console.warn('[AppContext] Failed to sync staff to DB:', e);
-    }
-
+    const res = requireSaved(await staffService.createStaff(newStaff), 'Staff creation failed.');
+    const { password, accessCode, password_hash, ...safeStaff } = { ...newStaff, ...res.staff };
+    staffRead.invalidate();
+    setStaffList(prev => [safeStaff, ...prev.filter(item => item.id !== newStaff.id && item.id !== safeStaff.id)]);
+    broadcastDbEvent('SYNC_STAFF');
     logActivity({
-      action: 'CREATE_STAFF',
-      module: 'STAFF_MANAGEMENT',
-      recordId: newStaff.id,
-      details: `Staff member ${newStaff.name} (${newStaff.role} - ${newStaff.department}) onboarded.`
+      action: 'CREATE_STAFF', module: 'STAFF_MANAGEMENT', recordId: safeStaff.id,
+      details: `Staff member ${safeStaff.name} onboarded.`
     });
+    return res;
   };
 
   const updateStaff = async (staffId, updatedFields) => {
-    setStaffList(prev => prev.map(s => s.id === staffId ? { ...s, ...updatedFields } : s));
-    if (currentStaff?.id === staffId) {
-      setCurrentStaff(prev => ({ ...prev, ...updatedFields }));
-    }
-    try {
-      await staffService.updateStaff(staffId, updatedFields);
-      broadcastDbEvent('SYNC_STAFF');
-    } catch (e) {
-      console.warn('[AppContext] Failed to update staff in DB:', e);
-    }
+    const res = requireSaved(await staffService.updateStaff(staffId, updatedFields), 'Staff update failed.');
+    const { password, accessCode, password_hash, ...confirmedFields } = { ...updatedFields, ...res.data };
+    staffRead.invalidate();
+    setStaffList(prev => prev.map(item => item.id === staffId ? { ...item, ...confirmedFields } : item));
+    setCurrentStaff(prev => prev?.id === staffId ? { ...prev, ...confirmedFields } : prev);
+    broadcastDbEvent('SYNC_STAFF');
     logActivity({
-      action: 'UPDATE_STAFF',
-      module: 'STAFF_MANAGEMENT',
-      recordId: staffId,
+      action: 'UPDATE_STAFF', module: 'STAFF_MANAGEMENT', recordId: staffId,
       details: `Staff member ${staffId} updated.`
     });
+    return res;
   };
 
   const updateStaffPassword = async (staffId, newPassword) => {
-    setStaffList(prev => prev.map(s => s.id === staffId ? { ...s, password: newPassword } : s));
-    if (currentStaff?.id === staffId) {
-      setCurrentStaff(prev => ({ ...prev, password: newPassword }));
-    }
-    try {
-      await staffService.updateStaffPassword(staffId, newPassword);
-      broadcastDbEvent('SYNC_STAFF');
-    } catch (e) {
-      console.warn('[AppContext] Failed to update staff password in DB:', e);
-    }
+    return requireSaved(await staffService.updateStaffPassword(staffId, newPassword), 'Password update failed.');
   };
 
   const deleteStaff = async (staffId) => {
-    setStaffList(prev => prev.filter(s => s.id !== staffId));
-    // Reassign any dealers belonging to this deleted salesman to Direct to Company (STF-DIRECT)
-    setDealers(prev => prev.map(d => {
-      if (d.assignedStaffId === staffId) {
-        dealerService.updateDealer(d.id, {
-          assignedStaffId: 'STF-DIRECT',
-          assignedStaffName: 'Direct to Company (HQ Desk)'
-        }).catch(() => {});
-        return {
-          ...d,
-          assignedStaffId: 'STF-DIRECT',
-          assignedStaffName: 'Direct to Company (HQ Desk)',
-          pricingConfig: {
-            ...(d.pricingConfig || {}),
-            assignedStaffId: 'STF-DIRECT',
-            assignedStaffName: 'Direct to Company (HQ Desk)'
-          }
-        };
-      }
-      return d;
-    }));
-
-    // Reassign any customer files belonging to this deleted salesman to active sales desk STF-801
-    setCustomerFiles(prev => prev.map(f => {
-      if (f.staffId === staffId) {
-        customerFileService.updateCustomerFile(f.id, {
-          staffId: 'STF-801',
-          staffName: 'Sunvine Sales Staff'
-        }).catch(() => {});
-        return {
-          ...f,
-          staffId: 'STF-801',
-          staffName: 'Sunvine Sales Staff'
-        };
-      }
-      return f;
-    }));
-    try {
-      await staffService.deleteStaff(staffId);
-      broadcastDbEvent('SYNC_STAFF');
-      broadcastDbEvent('SYNC_DEALERS');
-      broadcastDbEvent('SYNC_FILES');
-    } catch (e) {
-      console.warn('[AppContext] Failed to delete staff in DB:', e);
+    const dealerFields = { assignedStaffId: 'STF-DIRECT', assignedStaffName: 'Direct to Company (HQ Desk)' };
+    const fileFields = { staffId: 'STF-801', staffName: 'Sunvine Sales Staff' };
+    for (const dealer of dealers.filter(item => item.assignedStaffId === staffId)) {
+      requireSaved(await dealerService.updateDealer(dealer.id, dealerFields), 'Dealer reassignment failed.');
+      setDealers(prev => prev.map(item => item.id === dealer.id ? { ...item, ...dealerFields,
+        pricingConfig: { ...item.pricingConfig, ...dealerFields } } : item));
     }
-    logActivity({
-      action: 'DELETE_STAFF',
-      module: 'STAFF_MANAGEMENT',
-      recordId: staffId,
-      details: `Staff member ${staffId} deleted. Any assigned dealers reassigned to Direct HQ.`
-    });
+    for (const file of customerFiles.filter(item => item.staffId === staffId)) {
+      const res = requireSaved(await customerFileService.updateCustomerFile(file.id, fileFields), 'File reassignment failed.');
+      fileRead.invalidate();
+      setCustomerFiles(prev => prev.map(item => item.id === file.id ? { ...item, ...fileFields, ...res.data } : item));
+    }
+    const res = requireSaved(await staffService.deleteStaff(staffId), 'Staff deletion failed.');
+    staffRead.invalidate();
+    setStaffList(prev => prev.filter(item => item.id !== staffId));
+    broadcastDbEvent('SYNC_STAFF');
+    broadcastDbEvent('SYNC_DEALERS');
+    broadcastDbEvent('SYNC_FILES');
+    logActivity({ action: 'DELETE_STAFF', module: 'STAFF_MANAGEMENT', recordId: staffId,
+      details: `Staff member ${staffId} deleted. Assigned dealers reassigned to Direct HQ.` });
+    return res;
   };
 
   const addCustomerFile = async (newFile) => {
@@ -1735,6 +1709,7 @@ export const AppProvider = ({ children }) => {
     }
 
     const savedCanonicalFile = saveRes.data || fileToSave;
+    fileRead.invalidate();
 
     // 3. Dispatch Push Notification only after verified DB persistence
     if (isDealerSourced) {
@@ -1866,41 +1841,24 @@ export const AppProvider = ({ children }) => {
       notes: event.notes || ''
     };
 
-    let targetUpdatedFile = null;
-    setCustomerFiles(prev => prev.map(f => {
-      if (f.id !== fileId) return f;
-      const updatedTimeline = [...(f.timeline || []), newMilestone];
-      targetUpdatedFile = {
-        ...f,
-        currentStage: event.stage || f.currentStage,
-        stage: event.stage || f.stage,
-        status: event.status || f.status,
-        isCompleted: event.isCompleted !== undefined ? event.isCompleted : f.isCompleted,
-        isFailed: event.isFailed !== undefined ? event.isFailed : f.isFailed,
-        failureReason: event.failureReason || f.failureReason,
-        timeline: updatedTimeline
-      };
-      return targetUpdatedFile;
-    }));
-
-    if (targetUpdatedFile) {
-      try {
-        await customerFileService.updateCustomerFile(fileId, targetUpdatedFile);
-      } catch (e) {
-        console.warn('[AppContext] Failed to update file timeline in DB:', e);
-      }
-
-      // Dispatch stage progression notification to Slack & Push channels
-      pushNotificationService.sendFileStageUpdatedNotification({
-        fileId,
-        customerName: targetUpdatedFile.customerName,
-        newStage: event.stage || targetUpdatedFile.currentStage,
-        status: event.status || targetUpdatedFile.status,
-        dealerName: targetUpdatedFile.dealerName,
-        actor: newMilestone.actor,
-        notes: newMilestone.notes
-      });
-    }
+    const file = customerFiles.find(item => item.id === fileId);
+    if (!file) throw new Error('Customer file no longer available.');
+    const updates = {
+      stage: event.stage || file.stage,
+      status: event.status || file.status,
+      timeline: [...(file.timeline || []), newMilestone],
+      ...(event.documents !== undefined ? { documents: event.documents } : {})
+    };
+    const res = requireSaved(await customerFileService.updateCustomerFile(fileId, updates), 'Timeline update failed.');
+    fileRead.invalidate();
+    const confirmed = { ...file, ...updates, ...res.data };
+    setCustomerFiles(prev => prev.map(item => item.id === fileId ? { ...item, ...updates, ...res.data } : item));
+    broadcastDbEvent('SYNC_FILES');
+    pushNotificationService.sendFileStageUpdatedNotification({
+      fileId, customerName: confirmed.customerName, newStage: confirmed.stage,
+      status: confirmed.status, dealerName: confirmed.dealerName,
+      actor: newMilestone.actor, notes: newMilestone.notes
+    });
 
     logActivity({
       action: 'ADD_FILE_TIMELINE_EVENT',
@@ -1912,19 +1870,15 @@ export const AppProvider = ({ children }) => {
   };
 
   const updateCustomerFile = async (fileId, updatedFields) => {
-    setCustomerFiles(prev => prev.map(f => f.id === fileId ? { ...f, ...updatedFields } : f));
-    try {
-      await customerFileService.updateCustomerFile(fileId, updatedFields);
-    } catch (e) {
-      console.warn('[AppContext] Failed to update customer file in DB:', e);
-    }
+    const res = requireSaved(await customerFileService.updateCustomerFile(fileId, updatedFields), 'Customer file update failed.');
+    fileRead.invalidate();
+    setCustomerFiles(prev => prev.map(file => file.id === fileId ? { ...file, ...updatedFields, ...res.data } : file));
     logActivity({
-      action: 'UPDATE_CUSTOMER_FILE',
-      module: 'CUSTOMER_FILE',
-      recordId: fileId,
-      details: `Updated customer file attributes`,
-      newValue: Object.keys(updatedFields).join(', ')
+      action: 'UPDATE_CUSTOMER_FILE', module: 'CUSTOMER_FILE', recordId: fileId,
+      details: 'Updated customer file attributes', newValue: Object.keys(updatedFields).join(', ')
     });
+    broadcastDbEvent('SYNC_FILES');
+    return res;
   };
 
   const editCustomerFile = async (fileId, updatedFields) => {
@@ -1954,28 +1908,12 @@ export const AppProvider = ({ children }) => {
       notes: `File details updated: ${Object.keys(updatedFields).filter(k => !['timeline', 'updatedAt'].includes(k)).join(', ')}`
     };
 
-    let targetUpdatedFile = null;
-    setCustomerFiles(prev => prev.map(f => {
-      if (f.id !== fileId) return f;
-      const updatedTimeline = [...(f.timeline || []), editMilestone];
-      targetUpdatedFile = {
-        ...f,
-        ...updatedFields,
-        timeline: updatedTimeline,
-        updatedAt: timestamp
-      };
-      return targetUpdatedFile;
-    }));
-
-    if (targetUpdatedFile) {
-      try {
-        const res = await customerFileService.updateCustomerFile(fileId, targetUpdatedFile);
-        if (!res.success && res.error) throw new Error(res.error);
-      } catch (e) {
-        console.warn('[AppContext] Failed to save updated customer file in DB:', e);
-        throw e;
-      }
-    }
+    if (!existingFile) throw new Error('Customer file no longer available.');
+    const updates = { ...updatedFields, timeline: [...(existingFile.timeline || []), editMilestone], updatedAt: timestamp };
+    const res = requireSaved(await customerFileService.updateCustomerFile(fileId, updates), 'Customer file save failed.');
+    fileRead.invalidate();
+    const targetUpdatedFile = { ...existingFile, ...updates, ...res.data };
+    setCustomerFiles(prev => prev.map(file => file.id === fileId ? { ...file, ...updates, ...res.data } : file));
 
     logActivity({
       action: 'EDIT_CUSTOMER_FILE',
@@ -1994,44 +1932,12 @@ export const AppProvider = ({ children }) => {
       throw new Error('A specific cancellation reason of at least 5 characters is required.');
     }
 
-    const timestamp = new Date().toISOString();
     const actorName = role === 'admin' ? 'Admin Desk' : currentStaff?.name || currentDealer?.contactPerson || 'Authorized User';
-    const cancelMilestone = {
-      id: `TL-${Date.now()}`,
-      timestamp,
-      date: timestamp.split('T')[0],
-      stage: 'CANCELLED',
-      title: 'Customer File Cancelled',
-      status: 'Cancelled',
-      action: 'CANCEL_FILE',
-      actor: actorName,
-      notes: `Cancellation reason: ${cleanReason}`
-    };
-
-    let targetCancelledFile = null;
-    setCustomerFiles(prev => prev.map(f => {
-      if (f.id !== fileId) return f;
-      const updatedTimeline = [...(f.timeline || []), cancelMilestone];
-      targetCancelledFile = {
-        ...f,
-        status: 'Cancelled',
-        stage: 'CANCELLED',
-        cancellationReason: cleanReason,
-        cancelledAt: timestamp,
-        cancelledBy: actorName,
-        timeline: updatedTimeline,
-        updatedAt: timestamp
-      };
-      return targetCancelledFile;
-    }));
-
-    try {
-      const res = await customerFileService.cancelCustomerFile(fileId, cleanReason, actorName);
-      if (!res.success && res.error) throw new Error(res.error);
-    } catch (e) {
-      console.warn('[AppContext] Failed to cancel customer file in DB:', e);
-      throw e;
-    }
+    const res = requireSaved(await customerFileService.cancelCustomerFile(fileId, cleanReason, actorName), 'Cancellation failed.');
+    fileRead.invalidate();
+    const targetCancelledFile = res.data;
+    if (targetCancelledFile) setCustomerFiles(prev => prev.map(file => file.id === fileId ? { ...file, ...targetCancelledFile } : file));
+    else await refreshCustomerFiles({ force: true });
 
     if (targetCancelledFile) {
       pushNotificationService.sendFileCancelledNotification({
@@ -2063,49 +1969,18 @@ export const AppProvider = ({ children }) => {
       }
     }
 
-    const timestamp = new Date().toISOString();
-    const restoreMilestone = {
-      id: `TL-${Date.now()}`,
-      timestamp,
-      date: timestamp.split('T')[0],
-      stage: 'LEAD_SOURCED',
-      title: 'Customer File Restored',
-      status: 'Sourced',
-      action: 'RESTORE_FILE',
-      actor: role === 'admin' ? 'Admin Desk' : currentStaff?.name || currentDealer?.contactPerson || 'Authorized User',
-      notes: 'File restored to active Sourced pipeline.'
-    };
-
-    let targetRestoredFile = null;
-    setCustomerFiles(prev => prev.map(f => {
-      if (f.id !== fileId) return f;
-      const updatedTimeline = [...(f.timeline || []), restoreMilestone];
-      targetRestoredFile = {
-        ...f,
-        status: 'Sourced',
-        stage: 'LEAD_SOURCED',
-        cancellationReason: null,
-        cancelledAt: null,
-        cancelledBy: null,
-        timeline: updatedTimeline,
-        updatedAt: timestamp
-      };
-      return targetRestoredFile;
-    }));
-
-    try {
-      const res = await customerFileService.restoreCustomerFile(fileId, targetFile);
-      if (!res.success && res.error) throw new Error(res.error);
-    } catch (e) {
-      console.warn('[AppContext] Failed to restore customer file in DB:', e);
-      throw e;
-    }
+    const actorName = role === 'admin' ? 'Admin Desk' : currentStaff?.name || currentDealer?.contactPerson || 'Authorized User';
+    const res = requireSaved(await customerFileService.restoreCustomerFile(fileId, targetFile), 'Restoration failed.');
+    fileRead.invalidate();
+    const targetRestoredFile = res.data;
+    if (targetRestoredFile) setCustomerFiles(prev => prev.map(file => file.id === fileId ? { ...file, ...targetRestoredFile } : file));
+    else await refreshCustomerFiles({ force: true });
 
     if (targetRestoredFile) {
       pushNotificationService.sendFileRestoredNotification({
         fileId,
         customerName: targetRestoredFile.customerName,
-        restoredBy: restoreMilestone.actor
+        restoredBy: actorName
       });
     }
 
@@ -2135,7 +2010,6 @@ export const AppProvider = ({ children }) => {
     }
 
     const actorName = role === 'admin' ? 'Admin Desk' : currentStaff?.name || currentDealer?.contactPerson || 'Authorized User';
-    setCustomerFiles(prev => prev.filter(f => f.id !== fileId));
 
     try {
       const res = await customerFileService.softDeleteCustomerFile(fileId, actorName);
@@ -2145,6 +2019,8 @@ export const AppProvider = ({ children }) => {
       throw e;
     }
 
+    fileRead.invalidate();
+    setCustomerFiles(prev => prev.filter(file => file.id !== fileId));
     logActivity({
       action: 'SOFT_DELETE_CUSTOMER_FILE',
       module: 'CUSTOMER_FILE',
@@ -2163,7 +2039,8 @@ export const AppProvider = ({ children }) => {
     try {
       const res = await customerFileService.restoreCustomerFileFromTrash(fileId);
       if (!res.success) throw new Error(res.error || 'Failed to restore customer file from trash');
-      await refreshCustomerFiles();
+      fileRead.invalidate();
+      await refreshCustomerFiles({ force: true });
     } catch (e) {
       console.warn('[AppContext] Failed to restore customer file from trash:', e);
       throw e;
@@ -2193,14 +2070,15 @@ export const AppProvider = ({ children }) => {
       throw new Error('Verified applications cannot be deleted. If this project cannot proceed, please cancel the file with a specific reason.');
     }
 
-    setCustomerFiles(prev => prev.filter(f => f.id !== fileId));
     try {
       const res = await customerFileService.deleteCustomerFile(fileId, targetFile);
-      if (res && !res.success && res.error) throw new Error(res.error);
+      requireSaved(res, 'Deletion failed.');
     } catch (e) {
       console.warn('[AppContext] Failed to delete customer file in DB:', e);
       throw e;
     }
+    fileRead.invalidate();
+    setCustomerFiles(prev => prev.filter(file => file.id !== fileId));
     logActivity({
       action: 'DELETE_CUSTOMER_FILE',
       module: 'CUSTOMER_FILE',
@@ -2212,24 +2090,10 @@ export const AppProvider = ({ children }) => {
 
   const setFileVerificationStatus = async (fileId, isVerified = true) => {
     const actorName = role === 'admin' ? 'Super Admin Desk' : currentStaff?.name || 'Verification Desk';
-    const timestamp = new Date().toISOString();
-    setCustomerFiles(prev => prev.map(f => {
-      if (f.id !== fileId) return f;
-      return {
-        ...f,
-        isVerified,
-        verifiedAt: isVerified ? timestamp : null,
-        verifiedBy: isVerified ? actorName : null
-      };
-    }));
-
-    try {
-      const res = await customerFileService.setFileVerificationStatus(fileId, isVerified, actorName);
-      if (!res.success && res.error) throw new Error(res.error);
-    } catch (e) {
-      console.warn('[AppContext] Failed to update file verification status:', e);
-      throw e;
-    }
+    const res = requireSaved(await customerFileService.setFileVerificationStatus(fileId, isVerified, actorName), 'Verification update failed.');
+    fileRead.invalidate();
+    if (res.data) setCustomerFiles(prev => prev.map(file => file.id === fileId ? { ...file, ...res.data } : file));
+    else await refreshCustomerFiles({ force: true });
 
     logActivity({
       action: isVerified ? 'VERIFY_CUSTOMER_FILE' : 'UNVERIFY_CUSTOMER_FILE',
@@ -2304,6 +2168,7 @@ export const AppProvider = ({ children }) => {
         throw new Error(res?.error || 'Failed to save quotation to database.');
       }
       const savedRecord = res.data ? normalizeQuotationRow(res.data) : newQuote;
+      quoteRead.invalidate();
       setQuotations(prev => {
         const next = [savedRecord, ...(prev || []).filter(q => q.id !== savedRecord.id && q.id !== newQuote.id)];
         cacheManager.set('quotations_feed', next);
@@ -2338,6 +2203,7 @@ export const AppProvider = ({ children }) => {
         throw new Error(res?.error || 'Failed to update quotation in database.');
       }
       const savedRecord = res.data ? normalizeQuotationRow(res.data) : updatedQuote;
+      quoteRead.invalidate();
       setQuotations(prev => {
         const next = (prev || []).map(q => q.id === savedRecord.id ? savedRecord : q);
         cacheManager.set('quotations_feed', next);
@@ -2384,6 +2250,7 @@ export const AppProvider = ({ children }) => {
       if (!res?.success) {
         throw new Error(res?.error || 'Status update failed.');
       }
+      quoteRead.invalidate();
       setQuotations(prev => {
         const updated = (prev || []).map(q => q.id === id ? { ...q, status: newStatus } : q);
         cacheManager.set('quotations_feed', updated);
@@ -2404,10 +2271,11 @@ export const AppProvider = ({ children }) => {
 
   const deleteQuotation = async (id) => {
     if (!id) return { success: false };
-    setQuotations(prev => prev.filter(q => q.id !== id && q.quoteNumber !== id));
     try {
-      const res = await quotationService.deleteQuotation(id);
-      broadcastDbEvent('SYNC_FILES');
+      const res = requireSaved(await quotationService.deleteQuotation(id), "Quotation deletion failed.");
+      quoteRead.invalidate();
+      setQuotations(prev => prev.filter(q => q.id !== id && q.quoteNumber !== id));
+      broadcastDbEvent('SYNC_QUOTATIONS');
       return res;
     } catch (e) {
       console.warn('[AppContext] Failed to delete quotation from DB:', e);
@@ -3434,6 +3302,7 @@ export const AppProvider = ({ children }) => {
     refreshQuotations,
     refreshStaffList,
     customerFilesError,
+    quotationsError,
     addStaff,
     updateStaff,
     updateStaffPassword,
@@ -3588,6 +3457,7 @@ export const AppProvider = ({ children }) => {
     refreshQuotations,
     refreshStaffList,
     customerFilesError,
+    quotationsError,
     pricingMaster,
     pricingPresets,
     tierMargins,

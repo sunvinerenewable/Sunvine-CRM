@@ -1,3 +1,4 @@
+import ListPagination, { useListPage } from '../Shared/ListPagination.jsx';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -79,13 +80,13 @@ export default function ReportsAnalytics() {
         `"${f.city || 'Gujarat'}"`,
         `"${f.discomCircle || 'UGVCL'}"`,
         `"${f.consumerNumber || ''}"`,
-        f.solarSystemKw || 4.4,
+        f.solarSystemKw ?? 0,
         `"${f.sourceType || 'DEALER'}"`,
         `"${f.staffName || ''}"`,
         `"${f.dealerName || ''}"`,
         `"${f.financeType || 'CASH'}"`,
         `"${f.loanBank || 'N/A'}"`,
-        f.amount || 240000,
+        f.amount ?? 0,
         `"${f.currentStage || ''}"`,
         `"${f.status || ''}"`,
         `"${f.date || ''}"`
@@ -208,8 +209,13 @@ export default function ReportsAnalytics() {
     document.body.removeChild(link);
   };
 
+  const previewRows = reportType === 'files' || reportType === 'finance' ? filteredFiles
+    : reportType === 'quotations' ? filteredQuotations : reportType === 'staff' ? staffData : dealerData;
+  const previewPage = useListPage(previewRows, JSON.stringify([reportType, selectedStaff, selectedDealer, selectedStatus, selectedFinance, dateFilter]));
+
   return (
     <div className="flex flex-col w-full gap-6 max-w-7xl mx-auto text-on-surface">
+      <ListPagination pagination={previewPage} />
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-xs">
         <div>
@@ -286,7 +292,7 @@ export default function ReportsAnalytics() {
               className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high focus:outline-none focus:border-primary cursor-pointer"
             >
               <option value="ALL">All Dealer Partners ({dealers?.length || 0})</option>
-              {(dealers || []).slice(0, 30).map(d => (
+              {(dealers || []).map(d => (
                 <option key={d.id} value={d.id}>{d.firmName} ({d.city})</option>
               ))}
             </select>
@@ -341,7 +347,7 @@ export default function ReportsAnalytics() {
             </h3>
           </div>
           <span className="text-xs text-secondary font-mono">
-            Preview limited to 25 items &bull; Export contains full dataset
+            Export contains full filtered dataset
           </span>
         </div>
 
@@ -361,7 +367,7 @@ export default function ReportsAnalytics() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/60">
-                {filteredFiles.slice(0, 25).map(f => (
+                {previewPage.items.map(f => (
                   <tr key={f.id} className="hover:bg-surface-container-low/40">
                     <td className="py-3 px-3 font-mono font-bold text-on-surface">{f.id}</td>
                     <td className="py-3 px-3">
@@ -369,7 +375,7 @@ export default function ReportsAnalytics() {
                       <div className="text-[11px] text-secondary font-mono">{f.phone}</div>
                     </td>
                     <td className="py-3 px-3 text-secondary">{f.city || 'Gujarat'} &bull; {f.discomCircle || 'UGVCL'}</td>
-                    <td className="py-3 px-3 font-mono font-bold">{f.solarSystemKw || 4.4} kW</td>
+                    <td className="py-3 px-3 font-mono font-bold">{f.solarSystemKw ?? 0} kW</td>
                     <td className="py-3 px-3">
                       <div className="text-on-surface font-medium">{f.staffName || 'Staff'}</div>
                       <div className="text-[10px] text-secondary">{f.dealerName || 'Direct'}</div>
@@ -405,7 +411,7 @@ export default function ReportsAnalytics() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/60">
-                {filteredQuotations.slice(0, 25).map(q => (
+                {previewPage.items.map(q => (
                   <tr key={q.id} className="hover:bg-surface-container-low/40">
                     <td className="py-3 px-3 font-mono font-bold text-on-surface">{q.id}</td>
                     <td className="py-3 px-3 font-bold text-on-surface">{q.customerName}</td>
@@ -432,7 +438,7 @@ export default function ReportsAnalytics() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/60">
-                {staffData.map(s => (
+                {previewPage.items.map(s => (
                   <tr key={s.id} className="hover:bg-surface-container-low/40">
                     <td className="py-3 px-3 font-bold text-on-surface">{s.name}</td>
                     <td className="py-3 px-3 text-secondary">{s.zone}</td>
@@ -459,7 +465,7 @@ export default function ReportsAnalytics() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/60">
-                {dealerData.slice(0, 25).map(d => (
+                {previewPage.items.map(d => (
                   <tr key={d.id} className="hover:bg-surface-container-low/40">
                     <td className="py-3 px-3 font-bold text-on-surface">{d.firmName}</td>
                     <td className="py-3 px-3 text-secondary">{d.city}</td>
